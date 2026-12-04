@@ -7,13 +7,13 @@
 #      - staging: Protection rules なし（自動）または Required reviewers 1名
 #      - production: Required reviewers 最低1名
 #
-#   2. AWS OIDC プロバイダーを設定（各環境用ロール推奨）:
-#      - dev 用: CDK_DEPLOY_ROLE_ARN_DEV または DEPLOY_ROLE_ARN（environment secrets）
-#      - staging 用: CDK_DEPLOY_ROLE_ARN_STAGING
-#      - prod 用: CDK_DEPLOY_ROLE_ARN_PROD（最小権限・別アカウント推奨）
+#   2. AWS OIDC プロバイダーを設定し、環境ごとにデプロイ用の IAM ロールを作る
+#      （各環境用ロール推奨。prod 用は最小権限・別アカウント推奨）。
+#      ロールの ARN は、次の 3 の DEPLOY_ROLE_ARN として各 environment の secrets に置く
+#      （3 つの deploy job はどれも secrets.DEPLOY_ROLE_ARN を読み、environment ごとに別の値になる）。
 #
 #   3. GitHub Secrets / Variables を設定:
-#      - DEPLOY_ROLE_ARN: 各 environment の secrets に設定
+#      - DEPLOY_ROLE_ARN: 各 environment（dev / staging / production）の secrets に、その環境のロールの ARN を設定
 #      - AWS_REGION: リポジトリ Variables（必須。デプロイ先のリージョン。既定値は持たない）
 #      - ECR_REGISTRY: リポジトリ Variables（ECR を使用する場合）
 #
@@ -242,8 +242,8 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.DEPLOY_ROLE_ARN }}
-          # production 用ロールは dev/staging と分離することを推奨
-          # 別アカウント構成の場合: role-to-assume: ${{ secrets.DEPLOY_ROLE_ARN_PROD }}
+          # production 用ロールは dev/staging と分離することを推奨（別アカウント構成でも同じ）。
+          # 名前は変えず、production の environment の secrets に production 用ロールの ARN を置く
           aws-region: ${{ env.AWS_REGION }}
 
       # ----------------------------------------------------------

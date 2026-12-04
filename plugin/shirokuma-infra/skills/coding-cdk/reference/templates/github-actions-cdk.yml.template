@@ -46,9 +46,18 @@
 #      Minimal policy for CDK: cloudformation:*, iam:*, s3:*, ssm:GetParameter
 #
 #   4. Add the following GitHub Actions secrets / variables:
-#      - AWS_ACCOUNT_ID (secret or variable)
 #      - AWS_REGION (variable, required: the region you deploy to; there is no default)
-#      - CDK_DEPLOY_ROLE_ARN (secret: arn:aws:iam::{ACCOUNT_ID}:role/{ROLE_NAME})
+#      - CDK_DEPLOY_ROLE_ARN (secret: arn:aws:iam::{ACCOUNT_ID}:role/{ROLE_NAME};
+#        read by the diff / deploy-dev / deploy-staging jobs)
+#      - CDK_DEPLOY_ROLE_ARN_PROD (secret: the ARN of the separate production role;
+#        read by the deploy-prod job)
+#
+#   5. Stack selection: the deploy jobs below run `cdk deploy --all`. If the app
+#      can be deployed stack by stack, replace `--all` with the names of the
+#      stacks the run is meant to change and keep the other flags as they are
+#      (for example, with stacks named MyApp-Stateless-dev and MyApp-Network-dev:
+#      `npx cdk deploy MyApp-Stateless-dev --context env=dev --require-approval never`).
+#      Keep `--all` only when every stack must move together.
 #
 # Placeholders (ALL must be replaced):
 #   - {ORG} / {REPO}: GitHub org and repository name (trust policy comment above)

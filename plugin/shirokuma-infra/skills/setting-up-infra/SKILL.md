@@ -91,7 +91,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://{db-user}:${DB_PASSWORD:-localdev}@db:5432/{db-name}
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"   # 同じ LAN の別の端末から開く回だけ 127.0.0.1: を外す
     volumes:
       - .:/app
       - /app/node_modules

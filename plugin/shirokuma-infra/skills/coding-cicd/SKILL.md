@@ -93,7 +93,7 @@ cat .nvmrc 2>/dev/null || cat .node-version 2>/dev/null || echo "バージョン
 
 パターンを参照して実装:
 
-- デプロイ戦略の選択: [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md)
+- デプロイ戦略の実現方法とロールバック手順: [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md)（戦略の比較と選択基準は designing-cicd の `reference/patterns/cicd-design-patterns.md`「デプロイ戦略選択」節）
 - **DB スキーマ変更を伴う場合**の適用媒体・打つ位置・失敗時の扱い・ネットワーク: [reference/patterns/db-migration-delivery.md](reference/patterns/db-migration-delivery.md)（戦略を決めた**後**に読む。4 軸を決めずに CD へマイグレーションを入れると、失敗が後続ジョブへ伝わらない形＝fail-silent に倒れやすい）
 - GitHub Actions パターン（OIDC・キャッシュ・Reusable Workflows）: [reference/patterns/github-actions-patterns.md](reference/patterns/github-actions-patterns.md)
 
@@ -183,7 +183,7 @@ cat .github/workflows/cd.yml
 
 | ドキュメント | 内容 | 読むタイミング |
 |------------|------|--------------|
-| [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md) | Blue/Green・Rolling・Canary 戦略比較、GitHub Environments 承認フロー、ロールバック手順 | デプロイ戦略選定時 |
+| [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md) | 選んだ戦略（Blue/Green・Rolling・Canary・Recreate）の GitHub Actions での実現、GitHub Environments 承認フロー、ロールバック手順 | 選んだデプロイ戦略を実装する時 |
 | [reference/patterns/db-migration-delivery.md](reference/patterns/db-migration-delivery.md) | DB マイグレーションの実行媒体・打つ位置（拡張→切替→縮約）・戦略別の失敗時の扱い・VPC 内実行 | DB スキーマ変更を伴うデプロイを組む時（戦略決定の直後） |
 | [reference/patterns/github-actions-patterns.md](reference/patterns/github-actions-patterns.md) | OIDC 認証設定、キャッシュ戦略、Reusable Workflows、secrets 管理 | ワークフロー実装時 |
 | [reference/templates/ci-test-build.yml.template](reference/templates/ci-test-build.yml.template) | lint→test→build CI パイプライン雛形 | CI ワークフロー作成時 |

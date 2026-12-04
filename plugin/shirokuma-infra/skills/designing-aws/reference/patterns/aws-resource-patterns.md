@@ -214,9 +214,11 @@ DB サブネット（各 AZ）:
 
 | レベル | 概要 | 使いどころ |
 |-------|------|-----------|
-| **L1** | CloudFormation リソース直接対応（`Cfn*`） | 新サービス対応、細粒度制御が必要 |
-| **L2** | AWS Defaults + セキュリティベストプラクティスを適用した高レベル API | **推奨デフォルト** |
-| **L3** | 複数 L2 を組み合わせた完全なアーキテクチャパターン（`patterns.*`） | 標準的なアーキテクチャ全体を一発構築 |
+| **L3** | 複数 L2 を組み合わせた完全なアーキテクチャパターン（`patterns.*`） | 構成が標準のパターンに合致するとき、最初に当てる |
+| **L2** | AWS Defaults + セキュリティベストプラクティスを適用した高レベル API | 合致する L3 が無いときの既定 |
+| **L1** | CloudFormation リソース直接対応（`Cfn*`） | L2 が無い新サービス・L2 の escape hatch でも届かない設定に限る |
+
+当てる順は L3 → L2 → L2 + escape hatch → L1（判断フローは coding-cdk の `reference/patterns/cdk-constructs.md`「L2/L3 コンストラクト使い分けマトリクス」、設計時の選択の記録は designing-cdk の `reference/patterns/cdk-design-patterns.md`「L2/L3 コンストラクト選択設計」）。
 
 ### L2 コンストラクト推奨例
 

@@ -156,7 +156,7 @@ disable-model-invocation: true
 | パターン | 問題 | 代替案 |
 |---------|------|--------|
 | 全リソースをパブリックサブネットに配置 | セキュリティリスク | DB・内部サービスはプライベートサブネットへ |
-| L1 コンストラクト多用 | CloudFormation の raw JSON を TypeScript で書く状態になる | L2 から始め、カスタマイズが必要な場合のみ L1 を使用 |
+| L1 コンストラクト多用 | CloudFormation の raw JSON を TypeScript で書く状態になる | 合致する L3 が無ければ L2 から始め、L2 で届かない設定が必要な場合のみ L1 を使用 |
 | シークレットを環境変数で直接渡す | セキュリティリスク、ローテーション困難 | Secrets Manager + ECS タスク定義の `secrets` フィールド |
 | 単一 AZ 構成 | 可用性ゼロダウン設計 | マルチ AZ を RDS / ALB に適用 |
 | CDK スタックを1つに集約 | デプロイ単位が大きく変更時のリスクが増大 | Network / Stateful（DB）/ Stateless（App）で分割 |

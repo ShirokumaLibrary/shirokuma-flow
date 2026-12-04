@@ -132,7 +132,7 @@ export class StatefulStack extends cdk.Stack {
       secretName: `/{project-name}/${props.environment}/db-credentials`,
     });
 
-    // Aurora Serverless v2 for dev/staging, provisioned for prod
+    // Aurora Serverless v2 in every environment (prod raises the max capacity and adds a reader)
     this.dbCluster = new rds.DatabaseCluster(this, 'DbCluster', {
       engine: rds.DatabaseClusterEngine.auroraPostgres({
         // Aurora 18.3 GA（2026-06-11）。CDK に VER_18_3 enum 追加後は差し替え可。
@@ -168,6 +168,8 @@ export interface StatelessStackProps extends BaseStackProps {
   readonly dbCluster: rds.IDatabaseCluster;
   readonly dbSecret: rds.ISecret;
   readonly ecrRepository?: ecr.IRepository;
+  // ecrRepository を渡すときに必須。commit の SHA から作ったタグを渡す（latest は使わない）。
+  readonly imageTag?: string;
   readonly desiredCount?: number;
 }
 
@@ -194,9 +196,15 @@ export class StatelessStack extends cdk.Stack {
     // Grant DB access to task role
     props.dbSecret.grantRead(taskDefinition.taskRole);
 
+    // タグは Props で受ける。ecrRepository だけを渡してタグを省いた構成は synth で止める
+    // （黙って仮置きのイメージや latest へ倒さない）。
+    if (props.ecrRepository && !props.imageTag) {
+      throw new Error('imageTag is required when ecrRepository is set (pass the commit SHA tag)');
+    }
+
     const container = taskDefinition.addContainer('App', {
-      image: props.ecrRepository
-        ? ecs.ContainerImage.fromEcrRepository(props.ecrRepository, 'latest')
+      image: props.ecrRepository && props.imageTag
+        ? ecs.ContainerImage.fromEcrRepository(props.ecrRepository, props.imageTag)
         // 仮置きの nginx は 80 番で待ち受けるため、下の containerPort 3000・/health のヘルスチェックを通らない。
         // stable の系列（1.30）を固定する。系列の最新版を取り込むのは ECS のデプロイが起きた回だけ
         // （タスク定義かサービスが変わった回。変更の無い cdk deploy では起きないので、--force-new-deployment 等で起こす）。
@@ -302,5 +310,13 @@ export class StatelessStack extends cdk.Stack {
 //   appSecurityGroup: networkStack.appSecurityGroup,
 //   dbCluster: statefulStack.dbCluster,
 //   dbSecret: statefulStack.dbSecret,
+//   // ECR のイメージを使うときは、リポジトリとタグを対で渡す。タグは commit の SHA から作り、
+//   // cdk を打つ側（CD の job や手元のスクリプト）が context で渡す:
+//   //   cdk deploy --context env=<env> --context imageTag=<commit の SHA>
+//   // ecrRepository を渡した構成では、deploy だけでなく cdk diff・cdk synth でも imageTag が要る
+//   // （無いと構築時に例外で止まる）。github-actions-cdk.yml.template を使うなら、diff と deploy の
+//   // 各 cdk の行に --context imageTag=... を足す。
+//   // ecrRepository: <ecr.IRepository>,
+//   // imageTag: app.node.tryGetContext('imageTag') as string,
 // });
 // statelessStack.addDependency(statefulStack);

@@ -9,9 +9,9 @@ analyze-issue が**計画 Issue の起案品質を分析する**際の判定基�
 
 ## 対象の特定
 
-1. `shirokuma-flow status {parent}` の `children` からタイトルが「計画:」で始まる子（計画 Issue）を特定する
-2. `shirokuma-flow issue context {plan#}` で本文を取得し Read で読む
-3. **並存検出**: children に計画 Issue が複数あれば **Critical** で指摘する（採用しない方の cancel、または「#X を破棄し #Y を採用」の明示宣言を要求。cancel は orchestrator が verb で実行）
+1. `shirokuma-flow status {parent}` の `children`（子の番号の配列で、題名と close の理由は持たない）の子ごとに `shirokuma-flow issue show {子#}` を引き、タイトルが「計画:」で始まる子（計画 Issue）を特定する。cancel・duplicate で閉じた計画（`state_reason` が `NOT_PLANNED`・`DUPLICATE`）は計画 Issue に数えない（`next` もその計画を数えずに判定する）
+2. `shirokuma-flow issue show {plan#} --comments`（読み取り）で本文とコメントを取得して読む（`issue context` は使わない——計画の書き手の未 push の編集を上書きする）
+3. **並存検出**: 1 で数えた計画 Issue が複数あれば **Critical** で指摘する（採用しない方の `cancel` を人に依頼すること、または「#X を破棄し #Y を採用」の明示宣言を要求。`cancel` は人だけが打つ）
 
 ## チェックリスト（起案品質）
 

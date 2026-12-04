@@ -66,11 +66,12 @@ DATABASE_URL={Secrets Manager から注入}
 import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
 
-const isLocal = process.env.NODE_ENV === "development" || !!process.env.AWS_ENDPOINT_URL;
+// AWS_ENDPOINT_URL が在る環境だけローカル（エミュレータ）として扱う。本番には置かない
+const isLocal = !!process.env.AWS_ENDPOINT_URL;
 
 const localConfig = isLocal
   ? {
-      endpoint: process.env.AWS_ENDPOINT_URL ?? "http://localhost:4566",
+      endpoint: process.env.AWS_ENDPOINT_URL,
       region: process.env.AWS_REGION, // 既定のリージョンを持たない（.env の値を使う）
       credentials: {
         accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? "test",
@@ -93,9 +94,9 @@ export const sqsClient = new SQSClient(localConfig);
 import { S3Client } from "@aws-sdk/client-s3";
 
 export function getS3Client(): S3Client {
-  if (process.env.NODE_ENV === "development") {
+  if (process.env.AWS_ENDPOINT_URL) {
     return new S3Client({
-      endpoint: process.env.AWS_ENDPOINT_URL ?? "http://localhost:4566",
+      endpoint: process.env.AWS_ENDPOINT_URL,
       region: process.env.AWS_REGION, // 直書きしない（.env の値を使う）
       forcePathStyle: true,
       credentials: { accessKeyId: "test", secretAccessKey: "test" },

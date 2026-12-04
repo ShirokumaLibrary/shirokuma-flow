@@ -74,7 +74,7 @@ kind 導出は GitHub の **IssueType** を主経路にする。`https://github.
 <!-- INCLUDE-IF: 診断 ⑥ pages が未整備（pages.baseUrl 未設定 or .gitmodules に pages submodule が無い）-->
 ## 節 E: pages（確認用 HTML 公開基盤）の導入
 
-pages は**人に確認を求める回に作る確認用 HTML** の公開先（非公開・auth 配下の内部プレビュー）。確認ビューの既定は「生成しない」で、生成するのは `html-report-criteria` の節「生成の発火（既定は生成しない）」の条件が成立した回に限る——**その回が来たときに公開先が無いと生成できない**ので、レビューフェーズ前に整える（生成の要否はその場で決まるため、後追いでは間に合わない）。submodule 追加・config 記入・疎通確認は AI が引き取れるので、**人の作業は pages 用リポの用意・配信手段の用意・それぞれの URL 共有まで**（節 B で Project を作って番号を共有するのと同じ分担）。
+pages は**人が指示した回に作る作業の確認用 HTML と、システム全体を俯瞰するページ** の公開先（非公開・auth 配下の内部プレビュー）。作業の確認ビューの既定は「生成しない」で、生成するのは `html-report-criteria` の節「生成の発火（既定は生成しない）」の人の指示がある回に限る——**その回が来たときに公開先が無いと生成できない**ので、レビューフェーズ前に整える（生成の要否はその場で決まるため、後追いでは間に合わない）。submodule 追加・config 記入・疎通確認は AI が引き取れるので、**人の作業は pages 用リポの用意・配信手段の用意・それぞれの URL 共有まで**（節 B で Project を作って番号を共有するのと同じ分担）。
 
 1. **pages 用リポジトリを、初期コミット入りで作成する**（人の作業・外向き）: 確認ビュー（HTML のみ）を置く独立リポを org 配下に作成する（例: `{org}/{repo}-pages`）。**非公開（private / auth 配下）**にする——pages はユーザーと AI のコミュニケーション情報であって外部公開物ではない。
 
@@ -113,7 +113,7 @@ ls -d *-pages pages 2>/dev/null   # 何も出なければよい（出たら誤�
 
 ---
 
-<!-- INCLUDE-IF: 診断 ⑧ リポジトリ設定が不足（必須項目の不充足 / 推奨項目の不充足 / ブランチ保護の可否が未判断）-->
+<!-- INCLUDE-IF: 診断 ⑧ リポジトリ設定が不足（必須項目の不充足 / 推奨項目の不充足 / ブランチ保護の可否が未判断）、または ../docs/branch-layout.md の段 2 がブランチと既定ブランチの作業を求める回（その回は下の作業 0 を含める）-->
 ## 節 F: GitHub リポジトリ設定を揃える＋ブランチ保護の可否を決める
 
 リポジトリ設定は `gh api` で読めるが、**変更は人の UI 作業**（Settings → General）。
@@ -140,6 +140,14 @@ ls -d *-pages pages 2>/dev/null   # 何も出なければよい（出たら誤�
 
 ### 作業
 
+<!-- AI: 作業 0 は ../docs/branch-layout.md の段 2 に当たる回だけ含め、{mainline}・{upstream} と {upstream-source}（構成 2 だけ）・{current-default}（今の既定ブランチ）を 1 の問いと段 2 の読み取りで決めた値に埋める。作業 0 は origin にまだ無いブランチを作る行と、今の既定ブランチが {mainline} でない回の切り替えの行と、手元の origin/HEAD が {mainline} を指していない回（空リポで前段を済ませた回を含む）の set-head の行だけを残す。作業 0 を含める回は config の project.defaultBranch がまだ書かれていない（書くのは節 F の close の後）ので、作業 2 と完了条件の 4 つ目の「config の project.defaultBranch」を「{mainline}」に読み替えて埋める。当たらない回は作業 0 と完了条件の先頭の 2 つを消す。 -->
+
+0. **ブランチと既定ブランチを用意する**（コマンドは手元の clone で、Claude Code のセッションでは先頭に `!` を付けて打つ）。
+   - mainline が無い回: `git fetch origin && git push origin 'refs/remotes/origin/{current-default}:refs/heads/{mainline}'`
+   - 構成 2 で上流ブランチが無い回: `git fetch origin && git push origin 'refs/remotes/origin/{upstream-source}:refs/heads/{upstream}'`（`{upstream-source}` は今の既定ブランチ、空リポで前段に mainline だけを作った回は `{mainline}`。上流ブランチに今の既定ブランチの名前を選んだ回はこの行を消す）
+   - **Settings → General → Default branch** を `{mainline}` に切り替える。
+   - `git remote set-head origin --auto` を打つ（Default branch を切り替えた回は切り替えの後に）。
+
 1. **`{repo}` の Settings → General → Pull Requests** を開き、上の期待値表と**一行ずつ突き合わせて**設定する。
 2. **Settings → General → Default branch** が `config.yaml` の `project.defaultBranch` と一致しているか確認する（不一致なら合わせる。合わせない判断ならその理由をコメントで残す）。
 3. **ブランチ保護の可否を判定して判断を記録する**。`../criteria/repository-settings.md`「ブランチ保護は『可否判定 → 不可なら判断の記録』」の表に従って AI が read で判定した結果は、次のとおり。
@@ -155,7 +163,7 @@ ls -d *-pages pages 2>/dev/null   # 何も出なければよい（出たら誤�
    - **(b)** リポジトリを public 化してブランチ保護を使う — ⚠️ **不可逆**（全コミット履歴と `.shirokuma/` 配下の内部記録が公開され、非公開へ戻しても一度公開された内容は取り消せない）。**人が判断・操作する**（AI は実行しない）
    - **(c)** 機構による強制を諦め、規律＋ hook 層で担保する
 
-完了条件: `[ ] リポジトリ設定を上の期待値表と一行ずつ突き合わせて設定した（必須項目を満たし、外した推奨項目はコメントに残した）` / `[ ] Default branch を config の project.defaultBranch と一致させた（or 不一致のまま進める理由をコメントした）` / `[ ] ブランチ保護の判定結果（応答区分）を確認し、それに対する判断（(a)/(b)/(c) or 保護を設定した）をコメントで記録した`
+完了条件: `[ ] {mainline}（構成 2 は {upstream} も）が origin に在る（git ls-remote --heads origin で返る）` / `[ ] Default branch を {mainline} にし、git remote set-head origin --auto を打った` / `[ ] リポジトリ設定を上の期待値表と一行ずつ突き合わせて設定した（必須項目を満たし、外した推奨項目はコメントに残した）` / `[ ] Default branch を config の project.defaultBranch と一致させた（or 不一致のまま進める理由をコメントした）` / `[ ] ブランチ保護の判定結果（応答区分）を確認し、それに対する判断（(a)/(b)/(c) or 保護を設定した）をコメントで記録した`
 
 ---
 
@@ -279,6 +287,35 @@ ls -d *-pages pages 2>/dev/null   # 何も出なければよい（出たら誤�
 4. 新しいセッションで確かめる: ①プラグインが有効になっている（`/implement-flow` などの skill が出る）②`shirokuma-hooks` を入れたなら、`/hooks` に Bash の PreToolUse hook が載っている（表示は Claude Code の版で変わりうる。hook が効いているかを破壊的な操作の試し打ちで確かめない——効いていなければそのまま実行される）③`deny` は `changing-config` スキルの `reference/permission-deny.md` の確かめ方。壊れた JSON は静かに無視されうるので、ここを飛ばさない。あわせて、この Issue を close した後に AI が `shirokuma-flow project doctor` の `permission` が `ok` のままであることを確かめる（同じファイルを書き換えたので、節 G の設定が壊れていないかを見る）。
 
 完了条件: `[ ] .claude/settings.json にプラグインの有効化（extraKnownMarketplaces / enabledPlugins）を書き足した` / `[ ] shirokuma-hooks を有効にした（or 入れない判断と理由をコメントした）` / `[ ] 設定ファイル（config.yaml）の Edit を deny に置いた` / `[ ] 新しいセッションで作業 4 の確かめを通した`
+
+---
+
+<!-- INCLUDE-IF: 診断 ⑨ Project の組み込みワークフローが不足（下の 3 本のどれかが無効）or 判定不能（有効・無効を読み取れなかった）-->
+## 節 I: Project の組み込みワークフローを有効にする
+
+対象 Project の組み込みワークフロー（built-in workflows）のうち、次の 3 本を有効にする。無効のままだと、flow の状態機械とボードの Status が黙ってずれる（ずれを検知する層は無い）。**設定は人が UI で行う**（AI は Project の設定を生 API で書き換えない）。
+
+| ワークフロー | 無効だと起きること |
+|---|---|
+| `Item added to project` | flow を通さずに Project へ追加された item に Status が入らない（flow の起票が入れる `Backlog` と揃わない） |
+| `Pull request merged` | `shirokuma-flow merge` を経ずに取り込んだ PR（GitHub の画面での取り込み・mainline より上流への取り込み）がボードに残り続ける |
+| `Item closed` | GitHub の画面で閉じた Issue / PR の Status が `Done` にならない |
+
+<!-- AI: 診断 ⑨ の結果を次の行に転記してから起票する。プレースホルダを残したまま起票しない。判定不能のワークフローが 1 本も無い回は、作業 4 と完了条件の 3 つ目を落として起票する。 -->
+
+- **診断の結果**: 【無効だったワークフローの名前と、読み取れなかったワークフローの名前・理由（API がエラーを返した回はその原文メッセージも）を転記】
+
+### 作業
+
+1. 対象の Project を開き、右上のメニュー（`…`）から **Workflows** を開く（画面の配置は GitHub の更新で変わりうる。見つからなければ Project の設定からワークフローの一覧を探す）。
+2. 上の 3 本を 1 本ずつ開き、有効になっていることを確かめる。無効なら有効にして保存する。
+3. `Item added to project` は、セットする Status が `Backlog` であることも確かめる（セットする値は API から読めないので、AI の診断では確かめられない）。
+4. 診断の結果が判定不能だった回は、3 本それぞれの有効・無効を画面で見た結果をこの Issue にコメントで残す。
+5. 3 本以外の組み込みワークフローは、このリポの運用に合わせて決める（この節の完了条件に含めない）。
+
+この Issue を close した後、AI が診断 ⑨ の読み取りをもう一度行い、3 本が有効であることを確かめる（Project を新しく作った回は、Project 番号を設定に記入した後に行う。読み取れない環境では、作業 4 のコメントを確認の記録とする）。3 本のどれかがまだ無効だった回は、AI が結果をこの Issue にコメントで残して人に戻し、セットアップ完了としない。
+
+完了条件: `[ ] Project の Workflows で 3 本（Item added to project / Pull request merged / Item closed）が有効であることを確かめた（無効だったものは有効にした）` / `[ ] Item added to project がセットする Status が Backlog であることを確かめた` / `[ ] （診断が判定不能だった回）3 本の有効・無効を画面で見た結果をコメントで残した`
 
 ---
 

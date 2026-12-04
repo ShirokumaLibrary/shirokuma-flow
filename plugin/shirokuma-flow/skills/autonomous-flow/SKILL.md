@@ -93,13 +93,13 @@ Issue を**全フェーズ自動で**進める orchestrator。各フェーズ or
 - **reconcile --fix（統合 PR の mainline merge 直後は必須）**: `merge` で **統合 PR が mainline に取り込まれた**場合（base==mainline）、続けて `shirokuma-flow reconcile <親課題番号> --fix` を**必須実行**する。**mainline の具体名は config `project.defaultBranch`（未設定なら既定 `main`）が正本**で、発火条件は「base が mainline と一致するか」であって特定のブランチ名ではない。epic 期に抑制されていた `done-cascade-missed` はここで解けるので、`--fix` で決定的に補正する（コードは mainline 反映済みなので premature-Done は起きない）。**サブ Issue の PR（base が `epic/*`）merge では実行しない**（[[workflow-reconcile]]）。
 - **クローズ提案（advisory・統合 PR の mainline merge 直後のみ）**: `shirokuma-flow closure-suggest <統合で閉じた Plan 等の子孫番号>` を実行する。`candidates` が空（`[]`）なら**無音終了**。候補があれば `whyNotAutoClosed`・残件サマリー・`recommendedAction`（`keep` / `done` の **2 値のみ**・`cancel` は出力されない）を要約して**人へクローズ可否を提案する**。
   - **境界（autonomous でも人の最終判断）**: ここは包括委任の射程外。**機械的に `done` / `close` しない**（AI は提案のみ）。**Why**: `recommendedAction=done` が付く候補は必ず「非完了 close（cancel / duplicate）の子を持つ親」で、その据え置きは、差し替えの子を作る余地を残すために人の判断に残す。**人が close する際に `done` と `cancel` のどちらを使うかは人の判断**（推奨値とは別軸）。
-  - **提示形式（HTML）の生成は worker `explainer-worker` へ委任する**（worker が skill `writing-html-explainer` の手順を読んで作る。メインは同 skill を起動せず、ブリーフに同 skill の SKILL.md の絶対パス〔本 skill のディレクトリの隣〕を渡し、返った書いた場所と `pages push` の結果の値を見て、成功の回だけ確認 URL を人へ提示する）。**委任時にモードを「提案」と明示する。**
+  - **提示は Markdown で行い、HTML にするのは人の指示がある回だけ**（規範 `html-report-criteria` の「生成の発火（既定は生成しない）」。人へ確認を求める回であることは HTML を作る根拠にならない）。**作る回の生成は worker `explainer-worker` へ委任する**（ブリーフに `人の指示: 確認ビューを作る` の 1 行を写す。worker が skill `writing-html-explainer` の手順を読んで作る。メインは同 skill を起動せず、ブリーフに同 skill の SKILL.md の絶対パス〔本 skill のディレクトリの隣〕を渡し、返った書いた場所と `pages push` の結果の値を見て、成功の回だけ確認 URL を人へ提示する）。**委任時にモードを「提案」と明示する。**
 
 ## 不可逆/外向きの境界
 
 境界はフェーズの段階レベルでなく「**不可逆/外向き操作リスト**」で引く。flow verb を介さない Issue の Close/Delete・不正遷移・`--force` 破壊操作などは**常設の事前授権**の射程外で、検知したら**自動実行せず人に確認**する。列挙の正本・判定原則・条件付き自動実行のゲート・マージ安全装置は [irreversible-operations.md](reference/criteria/irreversible-operations.md)。
 
-**締めの報告で人に出す項目**は [[orchestration-discipline]] C13 に従う（`next` / `pr checks` の `nextActions[]` のうち `runBy:"human"` の要素から引き、`verb` を訳語で言い換えない）。規則はそちらが正本で、ここには写さない。**授権で確定した緩める側の ADR** がこの回にあれば、締めの報告に「授権で確定した緩める側の ADR」の一覧（候補番号・確定した ADR・監査コメントの所在）を必ず載せる（授権の正本は [[permission-boundary]]「verb 名では見分けられない副作用」節、確定ごとの監査コメントは [irreversible-operations.md](reference/criteria/irreversible-operations.md)「監査」節）。**この一覧は確定した AI 自身が書く必須出力で、載せたかを確かめるのも同じ AI の自己検査にとどまり、記録の最下段は自己申告である**（機械段は無い＝fail-open）。
+**締めの報告で人に出す項目**は [[orchestration-discipline]] C13 に従う（`next` / `pr checks` の `nextActions[]` のうち `runBy:"human"` の要素から引き、`verb` を訳語で言い換えない）。規則はそちらが正本で、ここには写さない。**授権で確定した緩める側の ADR** がこの回にあれば、締めの報告に「授権で確定した緩める側の ADR」の一覧を必ず載せる（載せる項目・作業セッションから受け取った一覧の中継・確定ごとの監査コメントの正本は [irreversible-operations.md](reference/criteria/irreversible-operations.md)「監査」節、授権の正本は [[permission-boundary]]「verb 名では見分けられない副作用」節）。**この一覧は確定した AI 自身が書く必須出力で、載せたかを確かめるのも同じ AI の自己検査にとどまり、記録の最下段は自己申告である**（機械段は無い＝fail-open）。
 
 ## リファレンスドキュメント
 

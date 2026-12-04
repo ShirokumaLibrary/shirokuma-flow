@@ -32,7 +32,7 @@ model: opus
 
 | verdict | 次手 |
 |---|---|
-| `working`（上から順に当てる） | ① `descendTo` がある → 段の順序に入らず、`nextActions` の `next <descendTo>` を打ち、降りた先の verdict でこの表を引き直す<br>② reason が `sub_started` → 管理セッションの回は段の順序に入らず、`reference/docs/issue-run.md`「作業セッションで回す回」で作業セッションへ渡す（課題を閉じる open な PR があれば、作業セッションは skill `issue-run-flow` の「是正の続き」から続ける）。作業セッションの回は段の順序に入らず、[reference/docs/recovery.md](reference/docs/recovery.md)「実装サブを In progress から再開する」から再開する（`begin` は打たない）<br>③ reason が `sub_ready` / `design_skipped_not_needed` / `plan_skipped_not_needed` / `no_sub_child` → 管理セッションの回は段の順序に入らず、`reference/docs/issue-run.md`「作業セッションで回す回」で作業セッションへ渡す。作業セッションの回は下記「段の順序」へ入る<br>④ それ以外 → 停止して報告する |
+| `working`（上から順に当てる） | ① `descendTo` がある → 段の順序に入らず、`nextActions` の `next <descendTo>` を打ち、降りた先の verdict でこの表を引き直す<br>② reason が `sub_started` → 管理セッションの回は段の順序に入らず、`reference/docs/issue-run.md`「作業セッションで回す回」で作業セッションへ渡す（課題を閉じる open な PR があれば、作業セッションは skill `issue-run-flow` の `reference/procedure.md` の「是正の続き」から続ける）。作業セッションの回は段の順序に入らず、[reference/docs/recovery.md](reference/docs/recovery.md)「実装サブを In progress から再開する」から再開する（`begin` は打たない）<br>③ reason が `sub_ready` / `design_skipped_not_needed` / `plan_skipped_not_needed` / `no_sub_child` → 管理セッションの回は段の順序に入らず、`reference/docs/issue-run.md`「作業セッションで回す回」で作業セッションへ渡す。作業セッションの回は下記「段の順序」へ入る<br>④ それ以外 → 停止して報告する |
 | `gated` | `nextActions` が指す `submit` / `approve` を打つ（下記「入口の状態遷移」の条件つき） |
 | `designing` / `preparing` | 対応フェーズ skill へ渡す（本 skill は着手しない） |
 | `select_child` / `all_children_done` / `leaf` / `reclassify` | `nextActions` に従う |
@@ -103,7 +103,7 @@ model: opus
 
 ## 確認ビュー（4d-3）
 
-**4d-3. 実装サマリー HTML 化判定**: 4d-1 で確定した作業ファイルを入力として要否を判定する。**HTML 化要否・生成の発火条件（既定は生成しない）・記録行の欄 id（`confirmation-view-record` / `decision-hesitation`）と値域・生成の委任先の正本は [[html-report-criteria]]（ここには写さない）**。**記録行の書き込み・生成・`pages push` は、生成しない回も含めて正本の定める担い手が行う**（担い手と順序は正本から引く）。この段では PR がまだ無いので、生成は `explainer-worker` が行ってパスを返し（ブリーフに skill `writing-html-explainer` の SKILL.md の絶対パス〔本 skill のディレクトリの隣〕を渡す）、記録行は段 5 で PR を作る作業セッションのメインが作成時の PR 本文に書く（正本の定める例外）。（軽微＝typo 修正級は PR 本文の Markdown 要約で足りる）。**書き込み経路**: 生成した回も生成しなかった回も、PR を作る作業セッションのメインが PR 本文の BLUF へ記録行を残す（行の有無を生成／非生成の分岐に依存させない。**書き落としを検知する機械段は無い**＝**fail-silent**）。生成した回は**確認ビューのリポジトリ内パス**（`.shirokuma/pages/<カテゴリ>/<スラッグ>/index.html`）を同じ BLUF に添付する。**URL は本文へ書かない**——`preview-url-guard` が `pages.baseUrl` 起点の URL を本文へ新たに書く回を拒否するので、書くと `pr push` が通らない。**倒れる向きの申告**: 記録行と直下の字下げ行を同じ作業ファイルへ集めることは criteria が測る量を**単調に増やす**——判定条件そのものは変えないが、変化するとすれば **HTML 化する側が増える一方向**で、減る方向には動かない。
+**4d-3. 実装サマリー HTML 化判定**: 作るのは人の指示がある回だけで（変更の量・ファイル数では決めない）、作る回は 4d-1 で確定した作業ファイルを入力にする。**HTML 化要否・生成の発火条件（既定は生成しない）・記録行の欄 id（`confirmation-view-record`）と値域・生成の委任先の正本は [[html-report-criteria]]（ここには写さない）**。**記録行の書き込み・生成・`pages push` は、生成しない回も含めて正本の定める担い手が行う**（担い手と順序は正本から引く）。この段では PR がまだ無いので、生成は `explainer-worker` が行ってパスを返し（ブリーフに skill `writing-html-explainer` の SKILL.md の絶対パス〔本 skill のディレクトリの隣〕を渡す）、記録行は段 5 で PR を作る作業セッションのメインが作成時の PR 本文に書く（正本の定める例外）。人の指示が無い回は、PR 本文の Markdown の要約で足りる。**書き込み経路**: 生成した回も生成しなかった回も、PR を作る作業セッションのメインが PR 本文の BLUF へ記録行を残す（行の有無を生成／非生成の分岐に依存させない。**書き落としを検知する機械段は無い**＝**fail-silent**）。生成した回は**確認ビューのリポジトリ内パス**（`.shirokuma/pages/<カテゴリ>/<スラッグ>/index.html`）を同じ BLUF に添付する。**URL は本文へ書かない**——`preview-url-guard` が `pages.baseUrl` 起点の URL を本文へ新たに書く回を拒否するので、書くと `pr push` が通らない。**倒れる向きの申告**: 人の指示の 1 行がブリーフの中継で落ちた回は作られない側に倒れる（fail-open）。
 
 ## PR を伴わないサブの終端（コード差分ゼロ）
 

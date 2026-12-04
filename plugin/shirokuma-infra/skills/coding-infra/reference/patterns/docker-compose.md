@@ -29,7 +29,7 @@ services:
     environment:
       - ENV_VAR=${ENV_VAR:-default}  # 環境変数は .env から
     ports:
-      - "${PORT:-5432}:5432"         # ポートも環境変数化
+      - "127.0.0.1:${PORT:-5432}:5432"   # ポートも環境変数化。127.0.0.1 に絞る（ホストの外へ公開しない）
     volumes:
       - {volume-name}:/data
     networks:
@@ -86,7 +86,7 @@ valkey:
   container_name: {project}-valkey
   restart: unless-stopped
   ports:
-    - "${VALKEY_PORT:-6379}:6379"
+    - "127.0.0.1:${VALKEY_PORT:-6379}:6379"
   volumes:
     - valkey-data:/data
   healthcheck:
@@ -106,8 +106,8 @@ mailpit:
   container_name: {project}-mailpit
   restart: unless-stopped
   ports:
-    - "${MAILPIT_SMTP_PORT:-1025}:1025"   # SMTP
-    - "${MAILPIT_HTTP_PORT:-8025}:8025"   # Web UI
+    - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"   # SMTP
+    - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"   # Web UI
   environment:
     - MP_MAX_MESSAGES=500
   healthcheck:

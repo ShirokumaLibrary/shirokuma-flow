@@ -47,6 +47,7 @@
 |----|------|
 | `DB_PORT` | PostgreSQL（サービス `db`）ホスト公開ポート |
 | `DB_PASSWORD` | PostgreSQL（サービス `db`）のローカル用パスワード |
+| `APP_PORT` | アプリ（サービス `app`）ホスト公開ポート |
 | `VALKEY_PORT` | Valkey ホスト公開ポート |
 | `MAILPIT_SMTP_PORT` | Mailpit SMTP ポート |
 | `MAILPIT_HTTP_PORT` | Mailpit Web UI ポート |
@@ -60,6 +61,7 @@
 | サービス | デフォルトポート | 環境変数 |
 |---------|--------------|---------|
 | PostgreSQL | 5432 | `DB_PORT` |
+| アプリ | 3000 | `APP_PORT` |
 | Valkey / Redis | 6379 | `VALKEY_PORT` |
 | Mailpit SMTP | 1025 | `MAILPIT_SMTP_PORT` |
 | Mailpit Web UI | 8025 | `MAILPIT_HTTP_PORT` |
@@ -166,6 +168,9 @@ infra skill 群（coding-infra・setting-up-infra とその reference・雛形�
 # PostgreSQL（サービス db。DB 名とユーザー名は compose の {db-name} / {db-user} で決める）
 DB_PORT=5432
 DB_PASSWORD=localdev
+
+# アプリ（サービス app のホスト側ポート）
+APP_PORT=3000
 
 # Valkey
 VALKEY_PORT=6379

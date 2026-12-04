@@ -65,24 +65,24 @@ const vpcCidr = this.node.tryGetContext('vpcCidr') as string ?? '10.0.0.0/16';
 ```typescript
 // bin/app.ts
 const envs = ['dev', 'staging', 'prod'] as const;
+const awsEnv = { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION };
 
 for (const env of envs) {
-  const config = getConfig(env);
-
-  new NetworkStack(app, `Network-${env}`, {
+  const networkStack = new NetworkStack(app, `Network-${env}`, {
     env: awsEnv,
     environment: env,
-    vpcCidr: config.vpcCidr,
   });
 
   new DatabaseStack(app, `Database-${env}`, {
     env: awsEnv,
     environment: env,
-    // cross-stack reference: NetworkStack の出力を受け取る
-    vpc: NetworkStack.vpcFromExportedValues(app, env),
+    // スタック間は Props で渡す（NetworkStack が公開する vpc をそのまま受け取る。CFN export は使わない）
+    vpc: networkStack.vpc,
   });
 }
 ```
+
+スタック間の受け渡しの既定（同じ CDK アプリの中は Props・ライフサイクルを分けるスタックの間は SSM / Secrets の名前解決）と、雛形 `stack-structure.ts.template` の `NetworkStack`（`vpc` を公開プロパティで持つ）に合わせた形である。
 
 ## SSM Parameter Store による設定注入
 
