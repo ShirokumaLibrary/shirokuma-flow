@@ -35,7 +35,7 @@ redis:
   image: redis:7-alpine
   container_name: {project}-redis
   ports:
-    - "${REDIS_PORT:-6379}:6379"
+    - "127.0.0.1:${REDIS_PORT:-6379}:6379"
   volumes:
     - redis-data:/data
 
@@ -44,7 +44,7 @@ valkey:
   image: valkey/valkey:9-alpine
   container_name: {project}-valkey
   ports:
-    - "${VALKEY_PORT:-6379}:6379"
+    - "127.0.0.1:${VALKEY_PORT:-6379}:6379"
   volumes:
     - valkey-data:/data
 ```

@@ -32,10 +32,12 @@ docker-compose サービス構成・Dockerfile マルチステージ設計の決
 | ステージ | 目的 | 含む内容 |
 |---------|------|---------|
 | `base` | 共通の依存関係 | ランタイム、パッケージマネージャー |
-| `deps` | 依存関係インストール | `node_modules`（本番用） |
-| `dev-deps` | 開発用依存関係 | devDependencies を含む |
+| `deps` | 依存関係インストール | 全依存の `node_modules`（devDependencies を含む。ビルドと開発の両方が使う） |
+| `dev` | ローカル開発（compose の `target: dev` が名指す） | `deps` の `node_modules` + ソース、開発サーバの起動 |
 | `builder` | ビルド実行 | TypeScript コンパイル、アセットビルド |
 | `runner` | 本番実行 | 最小限のランタイム + ビルド成果物 |
+
+ステージ名と中身は coding-infra の `reference/patterns/dockerfile.md`（「Next.js standalone output マルチステージビルド」「ローカル開発用の dev ステージ」）の Dockerfile と同じにする。`dev` は本番イメージには含めない。
 
 ### ベースイメージ選定
 

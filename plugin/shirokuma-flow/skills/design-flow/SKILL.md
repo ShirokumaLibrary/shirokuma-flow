@@ -67,7 +67,7 @@ model: opus
 
 ## 確認ビュー
 
-確認用 What（設計レビュー）は HTML 化要否・生成の発火条件（既定は生成しない）・記録行の欄 id（`confirmation-view-record` / `decision-hesitation`）と値域・生成の委任先の正本は [[html-report-criteria]]（ここには写さない）。**記録行の書き込み・生成・`pages push` は、生成しない回も含めて正本の定める委任先へ委任する**（メインは本文も pages も書かない。委任先と順序は正本から引く）。委任ブリーフには skill `writing-html-explainer` の SKILL.md の絶対パス（本 skill のディレクトリの隣）を渡す。以下の書き込み経路と順序は委任先が通す（メインは打たない）。**書き込み経路**: 生成した回も生成しなかった回も `issue context <設計#>` → 本文編集 → `issue push <設計#>`（状態は触らない）で対象設計 Issue 本文の BLUF 位置へ記録行を残す（行の有無を生成／非生成の分岐に依存させない）。**確認ビューのリポジトリ内パスは生成より前に**本文へ書き（`pages-issue-drift` が本文の sha256 を焼き込むため）、記録行と**同じ 1 回の本文編集にまとめる**。**URL は本文にもコメントにも書かない**（`preview-url-guard` が `issue push` と `issue comment` の双方で拒否する）。
+確認用 What（設計レビュー）は HTML 化要否・生成の発火条件（既定は生成しない）・記録行の欄 id（`confirmation-view-record`）と値域・生成の委任先の正本は [[html-report-criteria]]（ここには写さない）。**記録行の書き込み・生成・`pages push` は、生成しない回も含めて正本の定める委任先へ委任する**（メインは本文も pages も書かない。委任先と順序は正本から引く）。委任ブリーフには skill `writing-html-explainer` の SKILL.md の絶対パス（本 skill のディレクトリの隣）を渡す。以下の書き込み経路と順序は委任先が通す（メインは打たない）。**書き込み経路**: 生成した回も生成しなかった回も `issue context <設計#>` → 本文編集 → `issue push <設計#>`（状態は触らない）で対象設計 Issue 本文の BLUF 位置へ記録行を残す（行の有無を生成／非生成の分岐に依存させない）。**確認ビューのリポジトリ内パスは生成より前に**本文へ書き（`pages-issue-drift` が本文の sha256 を焼き込むため）、記録行と**同じ 1 回の本文編集にまとめる**。**URL は本文にもコメントにも書かない**（`preview-url-guard` が `issue push` と `issue comment` の双方で拒否する）。
 
 ## 停止境界
 

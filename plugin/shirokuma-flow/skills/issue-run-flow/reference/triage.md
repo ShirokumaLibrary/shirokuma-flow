@@ -6,3 +6,4 @@ skill `issue-run-flow` の「始め方」の表が `gated` で PR の無い回�
 - 提出前の分析（skill `analyze-issue`）は `review-worker` へ委任する（skill `issue-run-flow` の「自分で打つもの・委任するもの」のレビューに入る）。`review-worker` はブリーフで渡された SKILL.md の絶対パスしか読まないので、`shirokuma-flow plugin skill-path analyze-issue` の候補をブリーフに載せる。
 - 短い経路を選ぶ回は、同じ skill の `reference/short-path.md` を Read する。
 - 課題が ToDo になったら `shirokuma-flow next <課題>` を引き直し、skill `issue-run-flow` の「始め方」の表で行き先を決める。
+- 確認ビューを作るのは、人の指示がある回だけ（規範 `html-report-criteria` の「生成の発火（既定は生成しない）」）。作る回は skill `issue-run-flow` の `reference/procedure.md` の「設計・計画・トリアージの段で確認ビューを作る回」の手順で、pages を展開してから `explainer-worker` へ委任し、委任ブリーフに `人の指示: 確認ビューを作る` の 1 行を写す。作らない回は展開せず、記録行だけを `explainer-worker` に書かせる。

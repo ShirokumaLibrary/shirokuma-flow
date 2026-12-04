@@ -59,7 +59,7 @@ EPIC（親 Issue）を起案・整備する際の本文雛形。埋めれば EPI
 
 ## 書き方の要点
 
-- **Integration ブランチ節は必須**: ベースブランチの自動解決が `### Integration ブランチ` 見出し直後のバッククォート内ブランチ名を参照する。見出し名・記法を崩さない。
-- **継続型と完了型の区別**: 継続型（EPIC / Research）は子が全 Done でも親は人が閉じる。完了型は子全 Done で親も Done（`status-policy`）。`cancel`（NOT_PLANNED）された子は「完了」に数えない。
+- **Integration ブランチ節は必須**: 統合ブランチの検出順（規範 `branch-workflow`）で最初に読まれる節で、サブ Issue の PR ターゲットを決める担い手が `## Integration ブランチ` 見出し直後のバッククォート内のブランチ名を読む（CLI はこの節を読まない）。見出し名・記法を崩さない。
+- **継続型と完了型の区別**: 継続型（EPIC / Research）は子が全 Done でも親は人が閉じる。完了型は子全 Done で親も Done（`status-policy`）。`cancel`（NOT_PLANNED）か `duplicate`（DUPLICATE）で閉じた子は「完了」に数えない。
 - **サブの親は EPIC**: 束ねるサブは EPIC を親に持たせる（再ペアレント）。サブの IssueType は親から継承せず各タスクに適切な型を付ける。
 - **数量の節間一致**: サブ Issue 構成・実行順序・完了の定義で参照するサブ数を一致させる。

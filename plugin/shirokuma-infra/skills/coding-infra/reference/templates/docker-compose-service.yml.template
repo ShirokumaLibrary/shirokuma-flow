@@ -27,7 +27,7 @@
     environment:
       - EXAMPLE_VAR=${EXAMPLE_VAR:-default_value}
     ports:
-      - "${PORT:-{host-port}}:{container-port}"
+      - "127.0.0.1:${PORT:-{host-port}}:{container-port}"   # 127.0.0.1 に絞る（ホストの外へ公開しない）
     volumes:
       - {volume-name}:{data-path}
     networks:

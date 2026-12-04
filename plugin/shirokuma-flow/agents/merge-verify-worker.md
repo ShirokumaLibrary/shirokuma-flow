@@ -35,14 +35,15 @@ effort: low
 2. **隔離ツリーの用意**: 入力 JSON `{"repo":"<base 側 cwd>","merge":{"pr":<PR#>,"baseRef":"<base>"},"record":"<作業用ディレクトリ>/record.json","submodules"?}` を Write し、`shirokuma-flow isolated-tree add --input '<入力 JSON の絶対パス>'` を打つ。verb が fetch した時点の base ブランチの先端と PR の head の sha を確定し、先端で worktree を作ってから head を取り込む（push しない）。出力の `merge.baseSha` と `merge.headSha` を控える。
    - `error(取り込みの衝突)` なら、隔離ツリーは残っていない。記録行 `fail` は書かず、`取り込みの衝突` を返す（PR の作業へ base の取り込みを返すのは呼び出し側）。
    - ほかの `error(…)` は理由トークンをそのまま返し、記録行は書かない。
-3. **準備と全体の検査**: `shirokuma-flow isolated-tree run` を `stage:"prepare"` → `stage:"verify"` の順に 1 回ずつ呼ぶ（入力 `{"record","stage","output","timeoutSeconds"?}`。コマンドは `add` が base 側の config から読んで記録に固定した `quality.isolatedPrepareCommand` / `quality.localVerifyCommand`）。prepare が 0 以外なら verify を回さず、結果は `fail`。`エントリ未宣言: <キー>` なら記録行は書かず、その理由を返す（宣言の不備で、検査の失敗ではない）。
+3. **準備と全体の検査**: `shirokuma-flow isolated-tree run` を `stage:"prepare"` → `stage:"verify"` の順に 1 回ずつ呼ぶ（入力 `{"record","stage","output","timeoutSeconds"?,"lockWaitSeconds"?}`。コマンドは `add` が base 側の config から読んで記録に固定した `quality.isolatedPrepareCommand` / `quality.localVerifyCommand`）。prepare が 0 以外なら verify を回さず、結果は `fail`。`エントリ未宣言: <キー>` なら記録行は書かず、その理由を返す（宣言の不備で、検査の失敗ではない）。
+   - **順番に回す検査の待ち**: config `quality.exclusiveVerify` にその段のキーが入っている構成では、verb が主リポ単位のロックを取ってから実行し、他のセッションが回している間は待つ。待ちは `timeoutSeconds` の外に数えるので、`lockWaitSeconds` は「`lockWaitSeconds` ＋ `timeoutSeconds`」が実行環境の Bash の時間の上限より短くなる値で渡す（待ちの打ち切りを Bash による CLI の打ち切りより先に返させる）。出力の `waitTimedOut` が `true` の回は、その段を回していない（検査の失敗ではない）。記録行は書かず、`待ちで止まった` と、出力の `waitedSeconds`・`lock.holder` の作業ツリーとキーを返す（merge 条件 `full-verify` は記録が無いので満たさず、回し直すかは呼び出し側が決める）。
 4. **撤去**: `add` が成功して記録を書いた回は、結果によらず `shirokuma-flow isolated-tree remove`（`{"record"}`）を呼ぶ。`residue` が非空なら、そのパスを報告に書く（消し直さない）。
 5. **記録行**: verify の終了コードが 0 なら `pass`、それ以外（prepare の失敗を含む）なら `fail` として、`shirokuma-flow pr record <PR#> --field full-verify-record --value '<pass|fail> head=<merge.headSha> base=<merge.baseSha>'` を打つ。sha は手順 2 の出力の値だけを使う（自分で `rev-parse` しない）。
    - `pr record` が `drift` で止まったら、キャッシュを捨てずにその理由を返す。
 
 ## 返すもの
 
-結果（`pass` / `fail` / 実走しなかった理由のトークン）・記録行を書いた PR 番号・`fail` なら落ちた段（`prepare` / `verify`）と出力ファイルの絶対パス・`residue`。出力の本文（検査のログ）は返事に写さない。
+結果（`pass` / `fail` / 実走しなかった理由のトークン〔`待ちで止まった` を含む〕）・記録行を書いた PR 番号・`fail` なら落ちた段（`prepare` / `verify`）と出力ファイルの絶対パス・`residue`。出力の本文（検査のログ）は返事に写さない。
 
 ## してはいけないこと
 

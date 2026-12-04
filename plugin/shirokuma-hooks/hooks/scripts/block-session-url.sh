@@ -9,7 +9,7 @@ set -euo pipefail
 # (Bash), and the shirokuma-flow CLI checks the bodies it writes to GitHub; this hook
 # covers the brief, which neither of them sees. There is no setting that turns it off.
 #
-# Fail-open at THREE MARKED points, the same as block-destructive-commands.sh:
+# Fail-open at THREE MARKED points:
 # (1) the CLI is absent, (2) the CLI exits non-zero (an older CLI without the
 # `evaluate-session-url` subcommand lands here), (3) the CLI cannot parse its input or its own evaluation throws
 # (inside the CLI). All three print the marker "shirokuma-hooks fail-open" on stderr.

@@ -6,7 +6,7 @@ model: opus
 
 # writing-html-explainer（確認用 HTML 解説の執筆）
 
-人に確認させる **What**（設計案・コンセプト・レビュー結果・計画・実装サマリー）を、Markdown では潰れる情報密度のまま HTML 1 枚に可視化する手順。**読み手は worker `explainer-worker`**（本 SKILL.md を全文 Read して従う）で、メインはこの skill を起動しない。例外は、作業セッション（skill `issue-run-flow` を起動したセッション）のメインが `explainer-worker` を使えない回だけで、そのメインが Skill ツールで起動して読み手を兼ねる（使えない回の範囲と、記録行の順序・書き込み範囲など worker の定義の「制約」節から当てる項目は skill `issue-run-flow` が持つ）。Issue / Discussion / PR の本文には**概要**を残し、図・案比較・全決定の**詳細はこの HTML が正本**になる。この宣言は**生成した回に掛かる**——[[html-report-criteria]] の節「生成の発火（既定は生成しない）」は**既定を生成しない側に置く**ので、生成しなかった回（＝同節の OR 条件がどれも成立しなかった回）の詳細の正本は Issue / PR 本文である。状態遷移はしない（orchestrator の責務）。pages submodule への commit/push（`shirokuma-flow pages push`）と返り値の確かめは、生成した `explainer-worker` 自身が直後に行う（下の「返す前に」）。親リポの通常の commit は PR を持つ作業セッションのメインが skill `committing-and-opening-pr` の手順で行う。
+人に確認させる **What**（設計案・コンセプト・レビュー結果・計画・実装サマリー）を、Markdown では潰れる情報密度のまま HTML 1 枚に可視化する手順。**読み手は worker `explainer-worker`**（本 SKILL.md を全文 Read して従う）で、メインはこの skill を起動しない。例外は、作業セッション（skill `issue-run-flow` を起動したセッション）のメインが `explainer-worker` を使えない回だけで、そのメインが Skill ツールで起動して読み手を兼ねる（使えない回の範囲と、記録行の順序・書き込み範囲など worker の定義の「制約」節から当てる項目は skill `issue-run-flow` が持つ）。Issue / Discussion / PR の本文には**概要**を残し、図・案比較・全決定の**詳細はこの HTML が正本**になる。この宣言は**生成した回に掛かる**——[[html-report-criteria]] の節「生成の発火（既定は生成しない）」は**既定を生成しない側に置く**ので、生成しなかった回（＝人の指示が無かった回）の詳細の正本は Issue / PR 本文である。状態遷移はしない（orchestrator の責務）。pages submodule への commit/push（`shirokuma-flow pages push`）と返り値の確かめは、生成した `explainer-worker` 自身が直後に行う（下の「返す前に」）。親リポの通常の commit は PR を持つ作業セッションのメインが skill `committing-and-opening-pr` の手順で行う。
 
 短い説明や図の要らない内容は HTML 化しない（`writing-manual` で Markdown）。HTML を選ぶのは「視覚整理が読みやすさに直結する」場合のみ。
 
@@ -242,8 +242,8 @@ grep -rnE 'style\.css\?v=|theme\.js\?v=' .shirokuma/pages
 
 ## 返すもの
 
-生成パス（`.shirokuma/pages/{category}/{topic}/`）・公開 URL・Issue / PR 貼付用の Markdown リンク・索引再生成の有無を圧縮サマリーで返す。生成の後、**読み手（`explainer-worker`）が `shirokuma-flow pages push` で submodule へ commit/push し**（`pages-preview-infra` 層2）、返り値を確かめてから返す。
+返すのは、書いた場所（確認ビューのリポジトリ内パス `.shirokuma/pages/{category}/{topic}/index.html`・記録行を書いた Issue / PR の番号）・`pages push` の結果の値・止まった回の理由の一言だけである。公開 URL と Issue / PR に貼る Markdown リンクは返さない（Issue / PR の本文に書くのは URL ではなくリポジトリ内パス・規範 `html-report-criteria`）。生成の後、**読み手（`explainer-worker`）が `shirokuma-flow pages push` で submodule へ commit/push し**（`pages-preview-infra` 層2）、返り値を確かめてから返す。
 
-> **返す前に**（規範の正本は `pages-preview-infra` の「返り値の検分」節）: `pages push` の返り値 `pushed` / `pointerBump.done` を**検分し**、false の回は確認 URL を成功として返さず、その値を返す（メインは返った値を見て人に提示するかを決める）。false のまま URL を出すと、未 push の内容を「確認してください」と言うことになる。
+> **返す前に**（規範の正本は `pages-preview-infra` の「返り値の検分」節）: `pages push` の返り値 `pushed` / `pointerBump.done` を**検分し**、false の回は成功として返さず、その値を返す（メインは返った値を見て人に提示するかを決める）。false のままパスを成功として返すと、未 push の内容を「確認してください」と言うことになる。
 
 > 関連: writing-manual（Markdown）/ design-flow・requirements-flow・reviewing-manual（確認用 What の呼び出し元）/ `pages push`（`explainer-worker` が自律で永続化＝層2）。役割分担: [[html-readability]]＝可読性の定量基準＋認知的関与の基準（正本）/ [[html-report-criteria]]＝いつ・どのステージで HTML 化し認知的関与を課すか / 本スキル＝どう書くか（作法・部品）。

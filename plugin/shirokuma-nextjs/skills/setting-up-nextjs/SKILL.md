@@ -17,8 +17,8 @@ model: opus
 | 領域 | 既定 | 裏付け | 差し替え |
 |------|------|------|---------|
 | Next.js | メジャー 16 | 版はステップ 1 の「版の決め方」で決める（最低版 16.4.1 はセキュリティ告知による下限） | 選定と版の方針は coding-nextjs の reference `tech-stack.md` の選定表 |
-| TypeScript | メジャー 6 | 実際の使用で裏付けあり | 別バージョンに変更可 |
-| Vitest | メジャー 4 | 実際の使用で裏付けあり | 別テストランナーに差し替え可（TS の方針は維持できる） |
+| TypeScript | メジャー 6 | 使用実績あり（どの構成で使ったかの記録は持たない。版はステップ 1 の「版の決め方」で確かめる） | 別バージョンに変更可 |
+| Vitest | メジャー 4 | 使用実績あり（どの構成で使ったかの記録は持たない。版はステップ 1 の「版の決め方」で確かめる） | 別テストランナーに差し替え可（TS の方針は維持できる） |
 | Tailwind CSS | v4（CSS-first） | 使用実績の裏付けなし。陳腐化しやすい | shadcn の前提依存。CSS フレームワークを変えるなら同時に見直す |
 | shadcn/ui | Tailwind v4 対応版 | 使用実績の裏付けなし。陳腐化しやすい | copy-in 方式（コンポーネントをプロジェクト内にコピー）でロックインしない＝採用後の撤去が容易 |
 
@@ -72,14 +72,21 @@ npx shadcn@latest init
 
 ### ステップ 4: Vitest 設定の追加
 
-テストランナーとして Vitest を設定する。プロジェクトルートに `vitest.config.ts` を追加する。
+テストランナーとして Vitest を設定する。`create-next-app` はテストランナーを入れないので、先に依存を入れる。
+
+```bash
+npm install --save-dev vitest @vitejs/plugin-react vite-tsconfig-paths jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom
+```
+
+プロジェクトルートに `vitest.config.ts` を追加する。`vite-tsconfig-paths` は `tsconfig.json` の `paths`（`create-next-app` が置く `@/*`）をテストでも解決させる（coding-nextjs のテストの雛形は `@/…` を import する）。
 
 ```ts
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tsconfigPaths(), react()],
   test: {
     environment: "jsdom",
     globals: true,
@@ -88,7 +95,16 @@ export default defineConfig({
 });
 ```
 
-`package.json` の `scripts` に `"test": "vitest"` を加える。**別テストランナーに差し替える**場合は本ステップをそのランナーの設定に置き換える（TypeScript の方針は維持できる）。
+同じ場所に `vitest.setup.ts` を置く（上の `setupFiles` が読む。coding-nextjs のテストの雛形が使う `@testing-library/jest-dom` の matcher をここで読み込む）。
+
+```ts
+import "@testing-library/jest-dom/vitest";
+```
+
+`package.json` の `scripts` に `"test": "vitest"` を加える。
+
+- 追試状況: `要確認（未追試）`。このステップの導入コマンド・`vitest.config.ts`（`@/` の解決を含む）・`vitest.setup.ts` は実走で確かめていない。各パッケージの版は `npm view <パッケージ名> version` で確かめる。
+- **別テストランナーに差し替える**場合は本ステップをそのランナーの設定に置き換える（TypeScript の方針は維持できる）。
 
 ### ステップ 5: 起動・テスト確認
 

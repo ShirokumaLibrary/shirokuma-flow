@@ -1,15 +1,10 @@
 # デプロイ戦略パターン
 
-## 戦略比較マトリクス
+## 戦略の比較と選択
 
-| 戦略 | 概要 | ダウンタイム | ロールバック速度 | 複雑さ | 推奨ユースケース |
-|------|------|------------|----------------|--------|----------------|
-| Rolling | 旧バージョンを段階的に新バージョンに差し替え | なし（ECS/K8s） | 中（再デプロイ） | 低 | 標準的なコンテナサービス |
-| Blue/Green | 旧（Blue）と新（Green）を並列実行し DNS 切替 | なし | 高速（DNS 切替） | 中 | ゼロダウンタイム必須・ロールバックを重視 |
-| Canary | 一部トラフィック（5%→25%→100%）を段階的に新バージョンへ | なし | 中（重み付け戻し） | 高 | 新機能の段階リリース・リスク最小化 |
-| Recreate | 旧バージョンを停止してから新バージョンを起動 | あり | 中（再デプロイ） | 最低 | dev 環境・ステートフルアプリ |
+戦略（Rolling / Blue/Green / Canary / Recreate）の比較表（概要・ダウンタイム・ロールバック速度・適用場面）と選択基準は、designing-cicd の `reference/patterns/cicd-design-patterns.md`「デプロイ戦略選択」節が持つ。本ファイルは選んだ戦略の実現方法と手順を持ち、比較表は持たない。
 
-> **DB スキーマ変更を伴うデプロイ**では、戦略の選択だけでは決まらない軸が 4 つ残る（実行媒体・打つ位置・失敗時の扱い・ネットワーク）。**戦略を決めた直後に** [db-migration-delivery.md](db-migration-delivery.md) を読んで 4 軸を決める。**失敗時の扱いは戦略ごとに違う**ので、同ファイルの「軸 3: 失敗時の扱い（デプロイ戦略ごと）」を上表の戦略と対応させて読む。
+> **DB スキーマ変更を伴うデプロイ**では、戦略の選択だけでは決まらない軸が 4 つ残る（実行媒体・打つ位置・失敗時の扱い・ネットワーク）。**戦略を決めた直後に** [db-migration-delivery.md](db-migration-delivery.md) を読んで 4 軸を決める。**失敗時の扱いは戦略ごとに違う**ので、同ファイルの「軸 3: 失敗時の扱い（デプロイ戦略ごと）」を選んだ戦略と対応させて読む。
 
 ### GitHub Actions での実現
 
@@ -97,6 +92,8 @@ gh pr create --base "$MAIN_BRANCH" --head "rollback/{説明}" --fill
 # merge されると mainline への push で CD がトリガーされる
 ```
 
+> **AI が打つ回の PR 作成は verb を使う**。上のブロックの最後の PR 作成（GitHub CLI の生のコマンド）は人が打つ形の例である。shirokuma-flow を導入したリポで AI が打つ回は `shirokuma-flow pr create --base <mainline> --head <rollback ブランチ> --title <題>`（本文は `--body` / `--body-file`）を使う。shirokuma-hooks を入れた構成では、AI が打つ生の PR 作成は hook が止める。
+>
 > ⚠️ **起点ブランチを明示すること**。`git revert HEAD` は実行時のカレントブランチに依存するので、feature ブランチ上でそのまま実行すると本番と無関係なコミットを revert し、PR に余計な差分まで巻き込む。上のように `origin/$MAIN_BRANCH` から切り直す。
 >
 > ⚠️ ブランチ名を決め打ちしないこと。mainline を `main` から移行済みでも**旧 `main` ブランチが残っている**リポジトリでは `git push origin main` が**成功してしまい**、revert が誰も見ていないブランチに積まれて CD がトリガーされない——ロールバックが静かに空振りする。緊急時ほどこの沈黙は高くつく。保護が無く緊急で直接 push する場合も、決め打ちではなく `git push origin "HEAD:$MAIN_BRANCH"` と実測値を使う。
@@ -116,6 +113,8 @@ gh run list --workflow=cd.yml --limit 5
 # 特定の run を再実行
 gh run rerun {run-id}
 ```
+
+> **AI が打つ回の再実行は verb を使う**。上の再実行は人が打つ形の例で、shirokuma-flow を導入したリポで AI が打つ回は `shirokuma-flow run rerun <run の id か URL>` を使う（失敗したジョブだけなら `--failed`）。run の一覧を読むだけの `gh run list` は対応する verb が無い読み取りなので、そのまま使ってよい。
 
 ### パターン 3: ECS の手動ロールバック（最終手段）
 

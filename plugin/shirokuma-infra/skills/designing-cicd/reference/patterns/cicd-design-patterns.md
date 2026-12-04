@@ -74,11 +74,11 @@ DB を持つプロジェクトでは、デプロイ戦略の選択に加えて�
 
 | 環境名 | 保護ルール | シークレット |
 |-------|----------|-----------|
-| `dev` | なし | `DEV_ROLE_ARN` |
-| `staging` | 任意（レビュワー承認） | `STAGING_ROLE_ARN` |
-| `production` | 必須（レビュワー承認） | `PROD_ROLE_ARN` |
+| `dev` | なし | `DEPLOY_ROLE_ARN`（dev 用ロールの ARN） |
+| `staging` | 任意（レビュワー承認） | `DEPLOY_ROLE_ARN`（staging 用ロールの ARN） |
+| `production` | 必須（レビュワー承認） | `DEPLOY_ROLE_ARN`（production 用ロールの ARN） |
 
-GitHub Environments の `environment:` 名は GitHub Settings の環境名と完全一致が必要。
+シークレット名は 3 環境で同じ `DEPLOY_ROLE_ARN` にし、値を environment の secrets で分ける（coding-cicd の雛形 `cd-deploy.yml.template` の deploy job が読む名前）。GitHub Environments の `environment:` 名は GitHub Settings の環境名と完全一致が必要。
 
 ### OIDC 認証設計
 

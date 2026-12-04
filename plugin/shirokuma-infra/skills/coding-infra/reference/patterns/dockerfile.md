@@ -182,10 +182,8 @@ node_modules
 dist
 build
 
-# ローカル開発ファイル
-.env
-.env.local
-.env.*.local
+# 環境変数ファイル（実値をビルドコンテキストに入れない。.env.production なども一括で除く）
+.env*
 
 # バージョン管理
 .git

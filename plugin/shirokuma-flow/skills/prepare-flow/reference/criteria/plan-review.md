@@ -2,7 +2,7 @@
 
 prepare-flow が所有する計画レビュー観点カタログ。prepare-flow の手順 2（計画レビュー委任）で発生する計画レビューの判定基準で、委任ブリーフに本ファイルのパスを明示して review-worker に渡す。基本チェックリストで構造を確認し、**本ファイルに実在する「観点 N」見出しの全件**で失敗パターンを検出する（実在する見出しの集合が正本）。観点に付く **観測 ID**（`plan_scope_drop_without_tradeoff` 等）は失敗パターンの識別子である。
 
-> 計画 Issue は親 Issue の子（タイトルが「計画:」で始まる Issue）として作られる。`shirokuma-flow status {parent}` の `children` から計画 Issue を特定し、`shirokuma-flow issue context {plan-issue-number}` で本文を取得する。
+> 計画 Issue は親 Issue の子（タイトルが「計画:」で始まる Issue）として作られる。`shirokuma-flow status {parent}` の `children` から計画 Issue を特定し、`shirokuma-flow issue show {plan-issue-number} --comments` で本文とコメントを読む（`issue context` は編集用で、未 push のローカル編集を上書きするので使わない）。
 > レポートの形式（先頭の判定行契約・深刻度定義）は委任ブリーフに明示されたレビューレポート雛形に従う。
 
 **適用の流れ**: 基本チェックリストと**実在する「観点 N」見出しの全件**で検出 → 末尾の「判定」節で PASS / NEEDS_REVISION を決める。**検出段では指摘を深刻度に関わらず全件列挙し、絞り込みは判定節で行う**（検出段で絞ると低深刻度の所見が失われる）。
@@ -90,7 +90,7 @@ prepare-flow が所有する計画レビュー観点カタログ。prepare-flow 
 計画やり直し時に旧計画を破棄せず放置すると、親の子一覧に計画が 2 件返り、実装者が誤って旧計画を読むリスクが生じる。
 
 - 計画レビュー開始時に `shirokuma-flow status {parent}` を必ず実行し、`children` に計画 Issue が複数並存していないか確認
-- 並存していれば **Critical** で指摘し、「採用しない方の `cancel`（orchestrator が verb で実行）、または『#X を破棄し #Y を採用』の明示宣言」を要求
+- 並存していれば **Critical** で指摘し、「採用しない方の `cancel` を人に依頼する（`cancel` は人だけが打つ）、または『#X を破棄し #Y を採用』の明示宣言」を要求
 - 「キャンセル済み」と前提を宣言された再レビュー依頼でも、`shirokuma-flow status {old-plan}` で実状態（Status・親子）を再取得して実機検証
 
 ## 観点 8: 抽出ヘルパーの呼び出し到達性（PR レビュー兼用）

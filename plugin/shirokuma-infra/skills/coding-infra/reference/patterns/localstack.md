@@ -23,7 +23,7 @@ LocalStack は単体で起動するのではなく、**base compose（`compose.y
 統合像に含めるのは **データ層・メッセージ層・シークレット層など AWS マネージドサービスのエミュレーション**であって、**コンピュート層＝Next.js 本体（アプリの実行基盤）は LocalStack で再現しない**。
 
 - cdk-nextjs の既定（`NextjsGlobalFunctions`）は **Lambda Web Adapter 方式**で、本番でも Lambda コンテナイメージが通常の HTTP サーバー（`next start` 相当）をそのまま公開する。ローカルでは**同一コンテナを普通の Web サーバーとして `docker compose` で起動するだけ**でよく、Lambda / API Gateway をエミュレートする必要が無い。
-- したがって統合像の `app` サービスは「通常の Web サーバーとして起動した Next.js コンテナ」であり、LocalStack が受け持つのはその周辺の AWS サービス群だけになる。Lambda/API Gateway エミュレーション経路（本ファイルの Lambda 節）は、**汎用（非 Next.js）の Lambda 関数を書く場合にのみ**検討する。
+- したがって統合像の `app` サービスは「通常の Web サーバーとして起動した Next.js コンテナ」であり、LocalStack が受け持つのはその周辺の AWS サービス群だけになる。Lambda/API Gateway エミュレーション経路（本ファイルの「Community Edition で利用可能なサービス」表の Lambda 行）は、**汎用（非 Next.js）の Lambda 関数を書く場合にのみ**検討する。
 - 詳細と Why は `designing-aws/reference/patterns/nextjs-deploy.md` の「ローカル開発ループには Lambda/API Gateway エミュレーションが不要」節を参照（相互参照）。
 
 ## Docker Compose サービス定義
@@ -34,7 +34,7 @@ localstack:
   container_name: {project}-localstack
   restart: unless-stopped
   ports:
-    - "${LOCALSTACK_PORT:-4566}:4566"   # 統合エンドポイント
+    - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"   # 統合エンドポイント
   environment:
     - SERVICES=${LOCALSTACK_SERVICES:-s3,sqs,sns,secretsmanager,ses}
     - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
@@ -162,12 +162,13 @@ LocalStack は任意の認証情報を受け入れる。慣例として `test` /
 // lib/aws-config.ts
 import { S3Client } from "@aws-sdk/client-s3";
 
-const isLocal = process.env.NODE_ENV === "development";
+// AWS_ENDPOINT_URL が在る環境だけローカル（LocalStack）として扱う。本番には置かない（下の「環境変数パターン」）
+const isLocal = !!process.env.AWS_ENDPOINT_URL;
 
 export const s3Client = new S3Client({
   region: process.env.AWS_REGION, // 既定のリージョンを持たない（ローカルは .env の値を使う。SDK v3 は AWS_DEFAULT_REGION を読まない）
   ...(isLocal && {
-    endpoint: process.env.AWS_ENDPOINT_URL ?? "http://localhost:4566",
+    endpoint: process.env.AWS_ENDPOINT_URL,
     forcePathStyle: true,  // LocalStack S3 に必要
     credentials: {
       accessKeyId: "test",

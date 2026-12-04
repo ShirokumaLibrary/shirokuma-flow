@@ -9,12 +9,13 @@ coding-aws の SDK クライアント設定・環境別エンドポイント切�
 ```typescript
 import { S3Client } from '@aws-sdk/client-s3';
 
-const isLocal = process.env.NODE_ENV === 'development';
+// AWS_ENDPOINT_URL が在る環境だけローカル（LocalStack）として扱う。本番には置かない
+const isLocal = !!process.env.AWS_ENDPOINT_URL;
 
 export const s3Client = new S3Client({
   region: process.env.AWS_REGION, // 既定のリージョンを持たない（環境変数にも共有設定の profile にも region が無いときは SDK がエラーにする）
   ...(isLocal && {
-    endpoint: process.env.AWS_ENDPOINT_URL ?? 'http://localhost:4566',
+    endpoint: process.env.AWS_ENDPOINT_URL,
     credentials: {
       accessKeyId: 'test',
       secretAccessKey: 'test',
@@ -25,7 +26,7 @@ export const s3Client = new S3Client({
 ```
 
 要点:
-- エンドポイント・クレデンシャルは `AWS_ENDPOINT_URL` 環境変数パターンで切り替える（コードに条件をハードコードしない）。
+- エンドポイント・クレデンシャルは `AWS_ENDPOINT_URL` 環境変数パターンで切り替える（`NODE_ENV` などの別の条件やエンドポイントの URL をコードに直書きしない）。`AWS_ENDPOINT_URL` を本番の環境に置くと本番がローカル扱いになるので、置くのはローカルの `.env` だけにする。
 - `forcePathStyle: true` は LocalStack で S3 を使う場合に必須。
 - リージョンは `process.env.AWS_REGION` から取得（ハードコードしない）。SDK v3 は `AWS_DEFAULT_REGION` を読まないので、`.env` には `AWS_REGION` を置く（`coding-infra` の LocalStack の `.env` の雛形は両方を置く）。
 
