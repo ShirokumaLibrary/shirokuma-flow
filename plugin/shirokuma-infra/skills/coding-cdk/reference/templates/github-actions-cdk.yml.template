@@ -42,6 +42,10 @@
 #           the branch set is genuinely unbounded, and then scope the role's
 #           permissions down instead.
 #
+#      Do NOT add "repo:{ORG}/{REPO}:pull_request" to a deploy role: the diff job
+#      runs code from the PR, so anyone who can open a PR could reach that role.
+#      To diff on PRs with AWS access, use a separate read-only role.
+#
 #   3. Attach AdministratorAccess or a scoped CDK deploy policy to the role.
 #      Minimal policy for CDK: cloudformation:*, iam:*, s3:*, ssm:GetParameter
 #
@@ -102,6 +106,12 @@
 #   - node-version: '24' matches the cdk-nextjs requirement (Node v24) and the
 #       Dockerfile base image node:24-alpine. Use an LTS line; if the repository
 #       has .nvmrc / .node-version, use that value in every job instead.
+#   - CDK_DIR (env), both `paths:` lists ('infra/**') and the workflow's own file name in
+#       them must name the same place. If your CDK project is not in infra/, or you save this
+#       file under another name, change all of them; a wrong `paths:` never triggers the
+#       workflow and nothing goes red.
+#   - The jobs use npm (`cache: 'npm'`, package-lock.json, `npm ci`). Change all of them for
+#       another package manager.
 #   - Every `uses:` below is a tag reference (@v4 etc.). Pin each one to a full
 #       commit SHA with the version as a trailing comment before installing
 #       (coding-cicd reference github-actions-patterns.md, section
@@ -202,6 +212,7 @@ jobs:
       - name: CDK Diff
         working-directory: ${{ env.CDK_DIR }}
         run: |
+          set -o pipefail   # without it, tee hides a failed diff and the deploy goes on
           npx cdk diff \
             --context env=${{ matrix.environment }} \
             --require-approval never \

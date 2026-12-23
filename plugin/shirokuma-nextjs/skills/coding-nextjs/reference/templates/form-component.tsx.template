@@ -7,6 +7,7 @@
  * 親（page / 上位レイアウト）は server component のまま保つ。
  */
 // テンプレート変数: {{name}}=小文字単数形 / {{Name}}=PascalCase 単数形
+// - 先に用意するもの: 送信ボタンの部品 `@/components/submit-button` と server action。
 // - server action は import して form の action / submit ハンドラから呼ぶ。
 // - ローディング状態（isPending）とエラー表示を必ず付ける。
 

@@ -1,14 +1,13 @@
 # アーキテクチャ対応表雛形（architecture）
 
-設計の起案者（作業セッションのメイン）が **DDD レベル L2**（[../criteria/ddd-adoption.md](../criteria/ddd-adoption.md)）の課題で、BC を実装の所在へ対応づけるときに埋める雛形。プロジェクトの `domain/architecture.md` の下敷きにする。[bounded-contexts.md](bounded-contexts.md) で BC を切り、[domain-model.md](domain-model.md) で集約を立ててから本雛形で実装へ写す。
+DDD レベル L2（[../criteria/ddd-adoption.md](../criteria/ddd-adoption.md)）の課題で、BC を実装の所在へ対応づけるときに埋める雛形。プロジェクトの `domain/architecture.md` の下敷きにする。[bounded-contexts.md](bounded-contexts.md) と [domain-model.md](domain-model.md) の後に書く。
 
 書き方の規律:
 
-- **対応表は「BC → 実装の所在」だけを持つ**: 1 行 1 BC で、パッケージ / モジュールの所在と主な集約を書く。CLI verb や skill の全量列挙はしない（列挙は腐る・稼働インベントリの正本は filesystem）。
-- **BC 名は行頭のセルに強調（`**…**`）で置く**（行頭が `| **` で始まり、`**` の直後が空白・`*`・`|` 以外の 1 文字である形。**BC 名の言語は問わない**——日本語の BC 名でも数えられる）。`auditing-docs` の **DDD レベル L2** 検査はこの形の行を数え、0 件なら `ddd-artifact-empty`(error) になる。雛形の記入例の行がそのまま 1 件に数えられる（検査はこの形を追認するだけで、新しい書式を課さない）。
-- **表のヘッダ行は強調しない**（`| BC | 所在… |` の形にする）。ヘッダを `| **BC** | …` と書くと**ヘッダ自身が上の判定に合致する**ので、中身を 1 行も書いていない対応表が検査を通ってしまう（母集団 0 のカナリアが空虚に成立する）。強調するのは本文行の BC 名だけにする。
-- **決定の Why は ADR に置き、本書からは参照**する（本書は What の写像で、Why を転記しない）。
-- 状態遷移・Issue 提出は `design-flow` の「段の順序」のとおりに flow verb で打つ。
+- **対応表は「BC → 実装の所在」だけを持つ**: 1 行 1 BC で、パッケージ / モジュールの所在と主な集約を書く。CLI verb や skill の全量は列挙しない。
+- BC 名は行頭のセルに強調（`**…**`）で置く。`auditing-docs` の DDD レベル L2 検査は、行頭が `| **` で始まり、`**` の直後が空白・`*`・`|` 以外の行を数え、0 件なら `ddd-artifact-empty`(error) になる（雛形の記入例の行も 1 件に数えられる）。
+- 表のヘッダ行は強調しない（強調するとヘッダ自身が数えられ、中身の無い対応表が検査を通る）。
+- 決定の Why は ADR に置き、本書からは参照する。
 
 ---
 

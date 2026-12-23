@@ -1,118 +1,30 @@
 # サービス移行パターン
 
-サービスのイメージ変更・コンテナ名変更・ボリューム移行など、既存サービスの構成を変更する際のパターン。
+既存サービスのイメージ・名前・ボリュームを変えるときの決まり。
 
-## イメージ移行（例: Redis → Valkey）
+## イメージ・サービス名の変更（例: Redis → Valkey）
 
-### 背景
+Redis 7.4 以降はライセンスが RSALv2 / SSPLv1（8.0 から AGPLv3 も選べる。7.2 以前は BSD-3-Clause のまま）に変わったので、Valkey（BSD-3-Clause・Redis 互換 API）への移行を推奨する。Valkey が互換なのは Redis 7.2 まで。その範囲の機能だけを使うアプリなら、コードで直すのは、接続先のキーを替える回の、それを読む箇所だけ（手順 3）。Redis 7.4 以降のデータファイルは Valkey と互換が無いので、ボリュームを引き継がない。
 
-Redis 7.4 以降はライセンスが RSALv2 / SSPLv1 のデュアルに変わった（8.0 から AGPLv3 も選べる。7.2 以前は BSD-3-Clause のまま）。OSS プロジェクトでは Valkey（BSD-3-Clause）への移行を推奨。Valkey は Redis 互換 API を提供するため、アプリケーションコードの変更は不要。
+1. `docker compose stop {old-service}` で止める。
+2. `compose.yaml` のサービス名・イメージ・`container_name`・ボリュームを変える（キャッシュの新しい形は雛形 [`compose.valkey.yml.template`](../templates/compose.valkey.yml.template)）。
+3. 名前を参照している所も直す: `.env` / `.env.example` のキー・他サービスの `depends_on`・アプリの接続文字列（ホスト名＝サービス名）・`scripts/*.sh`・README と `CLAUDE.md` のサービス一覧。エンジン名を含むキー（`REDIS_URL` など）は、エンジン名を含まない `CACHE_URL` へ寄せる（キャッシュの接続先のキーは `CACHE_` で始める）。
+4. `docker compose up -d {new-service}` で起動し、ヘルスチェックとアプリからの接続を確かめる。
+5. `docker compose rm -f {old-service}` で旧コンテナを消す（`compose.yaml` から旧サービスの定義を消した後は名前で引けないので、コンテナ名で `docker rm` する）。**旧ボリュームは残し、消すかは人に確かめる**。
 
-### 手順
-
-```bash
-# 1. 既存コンテナを停止
-docker compose stop {old-service}
-
-# 2. compose.yaml でイメージを変更
-#    image: redis:7-alpine → image: valkey/valkey:9-alpine
-
-# 3. container_name も更新（任意）
-#    container_name: {project}-redis → container_name: {project}-valkey
-
-# 4. 新しいサービスを起動
-docker compose up -d {new-service}
-
-# 5. 旧コンテナを削除
-docker compose rm -f {old-service}
-```
-
-### compose.yaml の変更例
-
-```yaml
-# 変更前
-redis:
-  image: redis:7-alpine
-  container_name: {project}-redis
-  ports:
-    - "127.0.0.1:${REDIS_PORT:-6379}:6379"
-  volumes:
-    - redis-data:/data
-
-# 変更後
-valkey:
-  image: valkey/valkey:9-alpine
-  container_name: {project}-valkey
-  ports:
-    - "127.0.0.1:${VALKEY_PORT:-6379}:6379"
-  volumes:
-    - valkey-data:/data
-```
-
-### 関連ファイルの更新
-
-サービス名変更が伴う場合、以下も確認して更新する:
-
-| ファイル | 更新内容 |
-|---------|---------|
-| `compose.yaml` | サービス名・イメージ・ボリューム名 |
-| `.env` / `.env.example` | 環境変数キー名（エンジン名を含む `REDIS_URL` などは、エンジン名を含まない `CACHE_URL` へ寄せる。designing-aws の `env-mapping.md` の `CACHE_` 接頭辞） |
-| `depends_on` を持つ他サービス | 依存サービス名の更新 |
-| アプリ設定ファイル | 接続文字列（ホスト名がサービス名の場合） |
-| `scripts/*.sh` | サービス名を指定する起動スクリプト |
-
-## コンテナ名変更
-
-コンテナ名のみを変更する場合（イメージはそのまま）:
-
-```bash
-# 旧コンテナを停止・削除
-docker compose stop {old-name}
-docker compose rm -f {old-name}
-
-# compose.yaml の container_name を更新後
-docker compose up -d {service-key}
-```
+コンテナ名だけを変える回は、旧コンテナを止めて消してから `container_name` を書き換えて起動する。
 
 ## ボリューム移行
 
-データを保持しながらボリューム名を変更する場合:
+使っているコンテナを止めてから、データを新しいボリュームへ写す。
 
 ```bash
-# 1. ソースボリュームのデータを一時コンテナ経由でコピー
-docker run --rm \
-  -v {old-volume}:/source:ro \
-  -v {new-volume}:/dest \
-  alpine sh -c "cp -av /source/. /dest/"
-
-# 2. 移行確認
-docker run --rm -v {new-volume}:/data alpine ls /data
-
-# 3. compose.yaml のボリューム名を更新して起動
-docker compose up -d
+docker run --rm -v {old-volume}:/source:ro -v {new-volume}:/dest alpine sh -c "cp -av /source/. /dest/"
+docker run --rm -v {new-volume}:/data alpine ls /data   # 写ったことを確かめてから compose.yaml のボリューム名を変える
 ```
 
-## ロールバック手順
+PostgreSQL のメジャーを上げる回はこの写し方では移せない。旧イメージで起動して `pg_dump` で吸い出し、新しい構成へ restore する（雛形 `docker-compose.dev.yml.template` のコメント）。
 
-移行に問題が発生した場合:
+## ロールバック
 
-```bash
-# 新サービスを停止
-docker compose stop {new-service}
-
-# compose.yaml を旧設定に戻す
-git checkout compose.yaml
-
-# 旧サービスを再起動
-docker compose up -d {old-service}
-```
-
-## チェックリスト
-
-移行完了後に確認する項目:
-
-- [ ] 新サービスのヘルスチェックが passing
-- [ ] アプリケーションが正常に接続できる
-- [ ] 旧コンテナ・旧ボリュームが残っていないか確認
-- [ ] `.env.example` が更新されている
-- [ ] README や CLAUDE.md のサービス一覧が更新されている
+新サービスを止め、`compose.yaml` を旧設定に戻して旧サービスを起動する。戻す前に `git diff compose.yaml` を見て、移行以外の変更が混ざっていれば `git checkout` せず、移行の分だけを手で戻す（未コミットの変更を失わないため）。

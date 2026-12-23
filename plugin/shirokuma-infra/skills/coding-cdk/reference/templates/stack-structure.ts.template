@@ -11,6 +11,7 @@
 // Replace {project-name} with your project name (kebab-case)
 
 import * as cdk from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
@@ -128,7 +129,9 @@ export class StatefulStack extends cdk.Stack {
 
     // RDS credentials managed by Secrets Manager
     this.dbSecret = new rds.DatabaseSecret(this, 'DbSecret', {
-      username: 'admin',
+      // 既に動いている DB では、ユーザー名を今の値のままにする。変えると Secret に新しい版ができるだけで DB へは届かず、
+      // 接続できなくなりうる（`cdk diff` に DB の変更が出ない）。storageEncrypted の変更は DB の置き換えになり、データを失いうる。
+      username: 'dbadmin', // `admin` は RDS の PostgreSQL の予約語で使えない
       secretName: `/{project-name}/${props.environment}/db-credentials`,
     });
 
@@ -142,6 +145,7 @@ export class StatefulStack extends cdk.Stack {
       vpc: props.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [props.dbSecurityGroup],
+      storageEncrypted: true,
       deletionProtection: isProd,
       removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
       serverlessV2MinCapacity: 0.5,
@@ -167,6 +171,8 @@ export interface StatelessStackProps extends BaseStackProps {
   readonly appSecurityGroup: ec2.ISecurityGroup;
   readonly dbCluster: rds.IDatabaseCluster;
   readonly dbSecret: rds.ISecret;
+  // どの環境でも要る（HTTPS のリスナーは証明書が無いと synth で止まる）。
+  readonly certificate: acm.ICertificate;
   readonly ecrRepository?: ecr.IRepository;
   // ecrRepository を渡すときに必須。commit の SHA から作ったタグを渡す（latest は使わない）。
   readonly imageTag?: string;
@@ -210,7 +216,8 @@ export class StatelessStack extends cdk.Stack {
         // （タスク定義かサービスが変わった回。変更の無い cdk deploy では起きないので、--force-new-deployment 等で起こす）。
         : ecs.ContainerImage.fromRegistry('public.ecr.aws/nginx/nginx:1.30-alpine'),
       environment: {
-        NODE_ENV: props.environment,
+        NODE_ENV: 'production', // 環境の名前を入れない（ライブラリが開発の挙動になりうる）
+        APP_ENV: props.environment,
         DB_HOST: props.dbCluster.clusterEndpoint.hostname,
       },
       secrets: {
@@ -232,8 +239,7 @@ export class StatelessStack extends cdk.Stack {
 
     const listener = this.loadBalancer.addListener('HttpsListener', {
       port: 443,
-      // Note: add certificate here for production
-      // certificates: [cert],
+      certificates: [props.certificate],
       defaultAction: elbv2.ListenerAction.fixedResponse(503),
     });
 
@@ -310,6 +316,7 @@ export class StatelessStack extends cdk.Stack {
 //   appSecurityGroup: networkStack.appSecurityGroup,
 //   dbCluster: statefulStack.dbCluster,
 //   dbSecret: statefulStack.dbSecret,
+//   certificate: <acm.ICertificate>, // 例: acm.Certificate.fromCertificateArn(...)
 //   // ECR のイメージを使うときは、リポジトリとタグを対で渡す。タグは commit の SHA から作り、
 //   // cdk を打つ側（CD の job や手元のスクリプト）が context で渡す:
 //   //   cdk deploy --context env=<env> --context imageTag=<commit の SHA>

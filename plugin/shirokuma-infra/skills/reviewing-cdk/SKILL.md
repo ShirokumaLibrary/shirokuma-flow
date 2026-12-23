@@ -8,163 +8,103 @@ disable-model-invocation: true
 
 # AWS CDK コードレビュー
 
-CDK コンストラクトの設計品質、Aspects パターン、スタック分割戦略、テストカバレッジをレビューする。
+- **目的**: CDK v2（TypeScript）のコードを、型・環境設定・スタック分割・テスト・コンストラクト設計の観点で確かめる。
+- **始める条件**: `review-flow` のレビューか、人が直接頼んだ回（変更の無い既存の構成の点検を含む）で、対象が CDK のコードを含む。レビューの担い手が、この観点を自分の観点に足して使う。IAM・ネットワーク・データ保護は `reviewing-aws` の観点 1〜3 で見る。**そのスキルを渡されていない回も省かず、観点 2 の「AWS のリソースの安全」を必ず見る**。
+- **完了**: 下の検出コマンドをすべて打ち、観点を上から順に当て、「判定と報告」の形で返した。
 
-## スコープ
+**読むだけで、コードを変えず、`cdk deploy` も打たない**（直すのは `coding-cdk`）。
 
-- **読み手:** review-flow のレビューの担い手（review-worker）が、SKILL.md と reference を Read で文書として読んで観点に合算する（Skill では起動しない）。
-- **スコープ:** CDK TypeScript コードの読み取り（Read / Grep / Glob / Bash 読み取り専用）、レビューレポートの生成。コードの修正・`cdk deploy` は行わない。
-- **スコープ外:** CDK コードの修正（`coding-cdk` に委任）、AWS リソースのプロビジョニング
-
-## レビュー観点
-
-### コンストラクト設計
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| L1 コンストラクト多用 | `CfnXxx` を直接使用 | 合致する L3 が無ければ L2 から始め、必要な場合のみ L1 を使用 |
-| Props 設計 | 全フィールドが Required | `Partial<>` / Optional フィールドでデフォルトを設定 |
-| コンストラクト粒度 | Stack に全リソースを定義 | 機能別にコンストラクトを分割 |
-| ID 命名 | 意味のない ID（`Resource1`, `Lambda`） | 機能を表す説明的な ID を使用 |
-| スコープの適切性 | `this` ではなく親スコープを渡す | 最小スコープを使用 |
-
-### スタック分割
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| モノリシックスタック | 1 スタックに全リソース | Network / Stateful / Stateless で分割 |
-| 循環参照 | スタック間の循環依存 | 依存方向を単方向に保つ |
-| Cross-stack 参照 | `Fn.importValue` の過剰使用 | スタック間の Props 受け渡しを優先 |
-| スタック数過多 | 細かすぎるスタック分割 | デプロイ単位として適切な粒度に統合 |
-
-> **cdk-nextjs 経路の例外注記**: 上表の「モノリシックスタック（1 スタックに全リソース）」および前述のコンストラクト設計の「コンストラクト粒度（Stack に全リソースを定義）」を **cdk-nextjs 経路へ機械適用しない**。cdk-nextjs の construct（`NextjsGlobalFunctions` 等）は network（CloudFront/Lambda/ALB・必要時 VPC）と cache 層（S3/DynamoDB）を construct 内部に内包する設計であり、**Network/Stateful/Stateless の 3 分割が construct 内に現れないことは違反ではない**（construct が network 層とアプリ〔stateless〕層を内部に引き受けるため 3 分割が縮退し、別スタックに残るのは隣接 stateful〔アプリ固有の RDS/ElastiCache 等〕のみ、という縮退設計による）。**この例外は cdk-nextjs 経路に限る**。**汎用コンテナ経路**（cdk-nextjs をデプロイ先にしない構成）で全リソースを 1 スタック・1 construct に集約するアンチパターンは通常どおり指摘する（例外を広げない）。なお cdk-nextjs 採用時も Web（cdk-nextjs）と RDS（DataStack）のスタック分離は別軸として維持する。
-
-### CDK Aspects
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| タグ付けの手動追加 | リソースごとに `Tags.of().add()` | `Aspects.of(app).add(new TaggingAspect())` |
-| 暗号化強制 | 暗号化チェックが手動 | Aspects で一括強制 |
-| コスト管理タグ | 一部リソースにタグ漏れ | Aspects でフォールバック保証 |
-
-### 型安全性
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| `any` 型の使用 | Props や変数に `any` | 適切な CDK 型を使用 |
-| Token 参照 | `cdk.Token.isUnresolved()` の未確認 | Token 参照を適切にハンドリング |
-| 環境変数の型 | `process.env.X` をそのまま使用 | `process.env.X ?? throwIfMissing()` |
-| construct.node.scope | 型アサーションで scope を取得 | CDK の適切な型を使用 |
-
-### テスト
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| スナップショットテストのみ | ロジックをテストしない | Fine-grained assertions を追加 |
-| テスト数不足 | カバレッジが低い | 主要コンストラクトにテストを追加 |
-| `Template.fromStack()` 未使用 | raw CloudFormation でアサート | CDK assertions API を使用 |
-| prop バリデーション | 不正な Props をテストしない | 境界値・異常系のテストを追加 |
-
-### 環境設定
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| ハードコードされた ARN | `"arn:aws:..."` を直書き | SSM Parameter / context で外部化 |
-| アカウント ID のハードコード | `"123456789012"` を直書き | `cdk.Aws.ACCOUNT_ID` または context を使用 |
-| 環境別設定 | dev/prod の分岐が不明確 | Context / Environment class で分離 |
-| `cdk.json` のシークレット | context にシークレット値を格納 | Secrets Manager / SSM を使用 |
-
-### framework 既定との整合
-
-対象が Next.js アプリの CDK コードの場合、cdk-nextjs 既定（既定フレーバー `NextjsGlobalFunctions` 起点・上書き可能な既定）と整合しているかをレビューする。
-
-> **cdk-nextjs をデプロイ先にしない構成は固定語「汎用コンテナ経路」で呼ぶ**。**判定軸はフレームワーク名ではない**ので「非 Next.js だから」で分けない——Next.js アプリが汎用コンテナ経路を選ぶのは正当な選択肢であり、レビューで求めるのは選択の Why であって選択そのものの是正ではない。語の定義（コンテナフレーバー／汎用コンテナ経路）と帰結の正本は designing-aws スキルの `reference/patterns/nextjs-deploy.md`「2 つのコンテナ経路」節。 **construct 選定の判断基準そのものの正本は同ファイルの「4 アーキテクチャ construct の選定マトリクス」**で、下表の各行はそれを引くための入口として要点だけを持つ（**全件の列挙は持たない**）。
-
-| チェック項目 | 問題 | 修正方針 |
-|------------|------|---------|
-| framework 既定の逸脱 | Next.js アプリで cdk-nextjs をデプロイ先にせず**汎用コンテナ経路**を手組み | 特段の理由がなければ cdk-nextjs 既定（`NextjsGlobalFunctions` 起点）へ寄せる。**汎用コンテナ経路の選択自体は違反ではない**ので、求めるのは設計上の Why の記載であって構成の是正ではない |
-| construct 選定の妥当性 | 規模・トラフィックに合わない construct（`NextjsGlobal*`/`NextjsRegional*`）選定 | CloudFront 可否（Global/Regional）と運用・トラフィック特性（`NextjsGlobalFunctions`=可変・小トラフィックで最小コスト／`NextjsGlobalContainers`=予測可能な高トラフィック・最低レイテンシ・コンテナ運用向き）で選定根拠を確認。迷えば既定 `NextjsGlobalFunctions` |
-| Web/RDS スタック分離 | Web（cdk-nextjs）と RDS を同一スタックに同居 | 別 CloudFormation スタックへ分離（blast radius 抑制） |
-
-> cdk-nextjs 経路では上記「スタック分割」観点に **cdk-nextjs 経路の例外注記**（同節）が適用される点に注意。3 分割の欠如そのものは違反ではなく、逸脱として見るのは「Next.js アプリなのに cdk-nextjs 既定を採らず**汎用コンテナ経路**を手組みしている」場合である（その選択自体は正当な選択肢なので、求めるのは Why の記載）。
-
-## ワークフロー
-
-### 1. 対象ファイルの確認
+## 検出コマンド（毎回、リポジトリ全体に打つ）
 
 ```bash
-# CDK 構造の確認
-find . -path "*/lib/*.ts" | grep -v "test" | head -20
-find . -path "*/bin/*.ts" | head -10
-find . -name "*.test.ts" -path "*/cdk/*" -o -name "*.spec.ts" -path "*/cdk/*" | head -10
+# CDK の構造
+find . -not -path "*/node_modules/*" -path "*/lib/*.ts" | grep -v "test"
+find . -not -path "*/node_modules/*" -path "*/bin/*.ts"
+find . -not -path "*/node_modules/*" -path "*/cdk/*" \( -name "*.test.ts" -o -name "*.spec.ts" \)
 
-# Aspects の使用確認
-grep -r "Aspects\|IAspect" --include="*.ts" -l | head -10
+# Aspects の使用
+grep -r "Aspects\|IAspect" --include="*.ts" --exclude-dir=node_modules -l .
 
-# テストファイルの確認
-grep -r "Template.fromStack\|assertions" --include="*.ts" -l | head -10
-```
+# テスト
+grep -r "Template.fromStack\|assertions" --include="*.ts" --exclude-dir=node_modules -l .
 
-### 2. Lint 実行
-
-```bash
+# JSDoc タグの lint（拡張 @shirokuma-library/typescript が入っていなければ飛ばし、飛ばしたと報告に書く）
 shirokuma-flow typescript lint -p .
 ```
 
-> `lint code` はコアに無い。JS/TS の JSDoc タグ lint は LANGUAGE 軸の拡張 `@shirokuma-library/typescript` が `typescript lint` として提供する。拡張が入っていない環境ではこの段を飛ばし、飛ばした旨をレビュー報告に明記する。
+`cdk synth` の出力があれば、CloudFormation のテンプレートも見る。
 
-### 3. コード分析
+## 観点
 
-CDK ファイルを読み込み、レビュー観点テーブルを適用する。
+### 1. 型安全性
 
-優先チェック順:
-1. 型安全性（コンパイルエラーリスク）
-2. セキュリティ関連設計（IAM・暗号化）
-3. スタック分割の適切性
-4. テストカバレッジ
-5. コンストラクト設計品質
+| 問題 | 直し方 |
+|------|---------|
+| Props や変数の `any` | CDK の型を使う |
+| トークン（synth の時点で決まらない値）を文字列として比べる・加工する | `cdk.Token.isUnresolved()` で確かめる |
+| `process.env.X` をそのまま使う | 無ければ例外で止める |
+| `node.scope` を型アサーションで取り出す | 要る値を Props で受け取る |
 
-### 4. レポート生成
+### 2. 環境設定とセキュリティ
 
-**判定行契約・レポート雛形・深刻度定義はコア review-flow 側（`reference/templates/report.md`）が正本**で、本 skill は観点を足すだけ。下の形は本 skill の観点の所見をまとめる例で、判定行の形と値域はコア側に合わせる。
+| 問題 | 直し方 |
+|------|---------|
+| `cdk.json` の context やコードに秘密値がある | Secrets Manager / SSM を使う |
+| ARN・アカウント ID の直書き | SSM / context / `cdk.Aws.ACCOUNT_ID` にする |
+| dev と prod の分岐が各所に散っている | 環境ごとの表か Props にまとめる |
+| prod の状態を持つリソースに、`RETAIN` か削除保護が無い | 付ける |
+| 暗号化の検査が手作業 | Aspects でまとめて検査する |
+| タグをリソースごとに付けていて、漏れがある | `Tags.of(stack)` でまとめて付ける |
 
-```markdown
-**レビュー結果:** PASS | NEEDS_REVISION
+AWS のリソースの安全（`reviewing-aws` を渡されていない回も見る）: IAM の Action / Resource / Principal の `*`、`0.0.0.0/0` からの inbound、パブリックサブネットの DB、公開された S3、暗号化なし、平文の秘密値。
 
-## レビュー結果サマリー
+### 3. スタック分割
 
-### 問題サマリー
-| 深刻度 | 件数 |
-|--------|------|
-| Critical | {n} |
-| High | {n} |
-| Medium | {n} |
-| Low | {n} |
-| **合計** | **{n}** |
+| 問題 | 直し方 |
+|------|---------|
+| 1 つのスタックに全リソース | Network / Stateful / Stateless に分ける |
+| スタック間の循環する依存 | 一方向にする |
+| `Fn.importValue`・export に頼る | Props か SSM / Secrets Manager の名前解決にする |
+| 細かすぎる分割 | デプロイの単位にまとめる |
+| 状態を持つリソースの ID・置き場所を変えている | 作り直しでデータが消えないかを `cdk diff` で確かめさせる |
 
-### 重大な問題
-{型安全性・セキュリティ設計問題を列挙}
+### 4. テスト
 
-### 改善点
-{コンストラクト設計・テスト改善提案を列挙}
-```
+| 問題 | 直し方 |
+|------|---------|
+| スナップショットだけ | 要点を確かめるアサーションを足す |
+| 主要なコンストラクトにテストが無い | 足す |
+| 生の CloudFormation を比べている | `Template.fromStack()` を使う |
+| 不正な Props・境界値を試していない | 足す |
 
-### 5. レポート保存
+### 5. コンストラクト設計
 
-レポートの置き場と GitHub への記録は、レビューの担い手の手順（review-worker の回は委任ブリーフ）が決める。この skill は書き込み先を決めない。
+| 問題 | 直し方 |
+|------|---------|
+| L1（`Cfn*`）の多用 | 合う L3、無ければ L2 を使い、要るときだけ L1 |
+| 全 Props が必須 | 安全な既定があるものを任意にする（削除保護や公開の有無は、黙った既定にしない） |
+| Stack に全リソースを直に書く | 機能ごとのコンストラクトに分ける |
+| 意味の無い ID（`Resource1`） | 役割を表す名前にする（既にデプロイ済みの状態を持つリソースの ID は変えない） |
+| `this` ではなく親のスコープを渡す | 最小のスコープを渡す |
 
-- **GitHub へのコメントは、委任ブリーフが頼んだ回だけ**書く。PR へのコメントには判定行をフェンスの外に書かない（判定記録の読み手が記録と読み、形式外として merge を人ゲートへ倒す）。merge の可否を決める判定記録は、レビューの担い手ではなくメインが CLI で書く。
-- 書き込み先を頼まれていない回は、判定行と指摘を完了報告（返事）に含める。CLI は Discussion へ書き込む verb を持たないので、レポートを Discussion へは投稿しない。
+### 6. framework 既定との整合（Next.js アプリのとき）
 
-## レビュー結果の判定
+**コンテナフレーバー**は cdk-nextjs の container 系 construct（`NextjsGlobalContainers` / `NextjsRegionalContainers`）、**汎用コンテナ経路**は cdk-nextjs を使わず ECS Fargate などで自前で組む構成を指す。construct の選び方は、CloudFront が使えなければ `NextjsRegional*`、使えれば `NextjsGlobal*` で、小規模・可変のトラフィックは Functions、大きく予測できる常時稼働は Containers。
 
-- **PASS**: `**レビュー結果:** PASS` — 重大な問題なし
-- **NEEDS_REVISION**: `**レビュー結果:** NEEDS_REVISION` — 差し戻し。Critical/High 問題あり
+| 見ること | 扱い |
+|------|---------|
+| cdk-nextjs を使わず、汎用コンテナ経路で組んでいる | **違反ではない**。設計に理由が無ければその記載を求め、構成の変更は求めない |
+| construct（`NextjsGlobal*` / `NextjsRegional*`）が規模・トラフィック・CloudFront の可否に合っていない | 選んだ根拠を確かめる。迷えば既定の `NextjsGlobalFunctions` |
+| Web（cdk-nextjs）と RDS が同じスタックにある | 分ける |
+| cdk-nextjs の経路で、3 分割が無い・1 つの construct に集まっている | **違反ではない**（construct がネットワークとアプリ層を内側に持つ）。観点 3・5 を機械的に当てない |
 
-判定行はレポートの**最初の行**に置き、値はこの 2 値のみを使う（他の値は走査に一致せず分岐が成立しない）。一字一句合わせるのは判定行の位置とマーカーの形であって値の列挙ではない——雛形の `PASS | NEEDS_REVISION` は値域の表記なので、実出力ではどちらか **1 値だけ**を書く（両値を並べた行をそのまま出すと走査が PASS と読み取り差し戻しが消える）。
+最後の行の例外は cdk-nextjs の経路だけ。汎用コンテナ経路で 1 つのスタックや construct に集めているのは指摘する。
 
-## 注意事項
+## 判定と報告
 
-- **コードの修正は行わない** — 所見の報告のみ
-- CDK v2 を前提。v1 と v2 の API 差異に注意
-- `cdk synth` の出力を確認できる場合は CloudFormation テンプレートも参照
+報告の形・深刻度の定義・判定行の契約は、委任ブリーフで渡される `shirokuma-flow` プラグインのレビューの様式に従い、このスキルは観点だけを足す。ブリーフの無い回（人が直接頼んだ回）は、指摘ごとに場所・深刻度（Critical / High / Medium / Low）・理由・直し方を書いて返す。
+
+- 判定行は `**レビュー結果:** PASS` か `**レビュー結果:** NEEDS_REVISION` のどちらか 1 つ。値を並べて書かない（並べると PASS と読み取られ、差し戻しが消える）。
+- **Critical か High があれば NEEDS_REVISION**（秘密値の直書き・prod のデータが消える変更 など）。
+- 所見には、深刻度・ファイルと行・問題・直し方を書く。打った検出コマンドと、0 件だったこと・打てなかったことも書く。
+- 置き場は委任ブリーフが決める。頼まれていなければ、判定行を最初の行に置いて返事に含める。GitHub へのコメントは頼まれた回だけ書き、**PR へのコメントでは判定行をフェンスの外に書かない**（判定の記録と読まれ、merge が人の確認へ回る。記録はメインが CLI で書く）。

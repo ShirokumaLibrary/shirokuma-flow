@@ -1,6 +1,6 @@
 # explanation ページ雛形
 
-**理解**（背景・なぜ）を目的とする Diátaxis の explanation 区分。読者は文脈を知りたい。1 ドキュメント 1 区分に寄せる。
+理解（背景・なぜ）を目的とする Diátaxis の explanation 区分。読者は文脈を知りたい。1 ドキュメント 1 区分に寄せる。
 
 > explanation は「理解を深める解説」。reference（仕様）や how-to（手順）と混同しない——explanation は手順を示さず、設計の意図・トレードオフ・歴史的経緯を論じる。読者は手を止めて読む。
 

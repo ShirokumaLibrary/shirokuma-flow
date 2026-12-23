@@ -1,4 +1,4 @@
-# LocalStack service-fragment（S3 / SQS / SNS / Secrets Manager のエミュレーション）
+# LocalStack の断片（S3 / SQS / SNS / Secrets Manager のエミュレーション）
 # base（docker-compose.dev.yml.template を展開した compose.yaml）に -f で合成して使う。
 # 使用方法:
 #   ./scripts/dev-up.sh "-f compose.yaml -f compose.localstack.yml"
@@ -29,7 +29,6 @@ services:
       # ARM64 ホストでは関数作成時に `--architectures arm64` を明示する（省略すると x86_64 前提のイメージが
       # 使われ `exec format error` で起動タイムアウトする）。
       # Next.js アプリ（cdk-nextjs の Lambda Web Adapter 方式）はこのエミュレーション自体が不要
-      # → designing-aws/reference/patterns/nextjs-deploy.md 参照。
       - SERVICES=${LOCALSTACK_SERVICES:-s3,sqs,sns,secretsmanager,ses}
       - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:-}   # Pro 版のみ
@@ -51,8 +50,8 @@ volumes:
   localstack-data:
     name: {project}-localstack-data
 
-# ネットワークの top-level 宣言は base（compose.yaml）に任せ、fragment 側では宣言しない。
-# fragment 側に `networks: {project}-network: external: true` を置くと
+# ネットワークの top-level 宣言は base（compose.yaml）に任せ、断片の側では宣言しない。
+# 断片の側に `networks: {project}-network: external: true` を置くと
 # マージで base の宣言を上書きしネットワークが事前作成必須になる（`up` が "declared as external,
 # but could not be found" で失敗）。宣言を省けば base が name=`{project}-network` を自動作成し、
 # 事前 `docker network create` 不要で合成 `up` が通る。service の `networks:` 参照だけ残す。

@@ -1,61 +1,36 @@
 # Content Security Policy（CSP）パターン
 
-Next.js（App Router）で nonce ベースの CSP を適用する汎用パターン。dev / prod でディレクティブを分け、本番は `'nonce-...'` + `'strict-dynamic'` で inline script を締める。フレームワーク非依存（特定 UI ライブラリ前提を持たない）。
+nonce ベースの CSP を、開発と本番でディレクティブを分けて当てる。
 
-> 使うクライアントライブラリによっては個別ディレクティブの緩和が要る（末尾「ライブラリ依存の緩和」）。要否はそのライブラリの実挙動で判断し、必要な分だけ足す（一律で緩めない）。
+## 先に決めること
 
-## dev / prod 分岐つき CSP 組み立て
+- **nonce を使うページは、動的レンダリングにする**（静的生成・ISR は使えない）。自動では切り替わらないので、ルートの layout で `headers()` を読むか、page で `await connection()`（`next/server`）を呼ぶ。静的のまま残ったページは、ビルドは通るのに本番で script が止まる。静的に配りたいページがあるなら、nonce を使う範囲を先に決める。部分的な事前レンダリング（PPR・`cacheComponents`）とは両立しない（静的な部分の script に nonce が付かない）。
+- nonce はリクエストごとに作る（使い回すと意味が無くなる）。
 
-```typescript
-// lib/csp.ts
-export function buildCspHeader(nonce: string, isDevelopment: boolean): string {
-  const directives = isDevelopment
-    ? [
-        "default-src 'self'",
-        // dev は HMR が eval を要求するため緩める（prod には持ち込まない）
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "font-src 'self' data:",
-        // HMR の WebSocket
-        "connect-src 'self' ws: wss:",
-        "frame-ancestors 'none'",
-      ]
-    : [
-        "default-src 'self'",
-        // prod は nonce ベース。'strict-dynamic' で nonce 付きスクリプトが読んだ
-        // スクリプトのみ信頼し、ホスト allowlist に依存しない
-        `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
-        "style-src 'self'",
-        "img-src 'self' data: blob:",
-        "font-src 'self' data:",
-        "connect-src 'self'",
-        "frame-ancestors 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "object-src 'none'",
-        "upgrade-insecure-requests",
-      ]
+## ディレクティブ
 
-  return directives.join("; ")
-}
-```
+| ディレクティブ | 本番 | 開発で変えるもの |
+|---|---|---|
+| `default-src` | `'self'` | — |
+| `script-src` | `'self' 'nonce-<値>' 'strict-dynamic'` | `'unsafe-eval'` を足す（React が eval を使う）。**本番には持ち込まない** |
+| `style-src` | `'self' 'nonce-<値>'` | nonce の代わりに `'unsafe-inline'`（nonce と並べると `'unsafe-inline'` は無視される） |
+| `img-src` | `'self' data: blob:` | — |
+| `font-src` | `'self' data:` | — |
+| `connect-src` | `'self'` | `ws: wss:` を足す（HMR の WebSocket） |
+| `frame-ancestors`・`object-src` | `'none'` | — |
+| `base-uri`・`form-action` | `'self'` | — |
+| `upgrade-insecure-requests` | 付ける | 付けない |
 
-## ミドルウェアでリクエストごとに nonce を発行
+## 配り方
 
-nonce は**リクエストごとに新規生成**する（使い回すと nonce の意味が消える）。`crypto.randomUUID()` か `crypto.getRandomValues` を base64 化して使う。
+`proxy.ts`（Next.js 16 で `middleware.ts` から改名。15 以前は `middleware.ts` と `middleware` 関数）で nonce を作り、CSP を**リクエストヘッダと応答ヘッダの両方**に載せる。Next.js はリクエストの CSP ヘッダから nonce を読み、自分の script に付ける。
 
 ```typescript
-// middleware.ts
-import { NextRequest, NextResponse } from "next/server"
-import { buildCspHeader } from "@/lib/csp"
-
-export function middleware(request: NextRequest) {
+// proxy.ts（buildCspHeader は上の表を組み立てる自作の関数）
+export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64")
-  const isDev = process.env.NODE_ENV !== "production"
-  const csp = buildCspHeader(nonce, isDev)
+  const csp = buildCspHeader(nonce, process.env.NODE_ENV !== "production")
 
-  // nonce を後続（layout / RSC）へ渡すためリクエストヘッダにも載せる
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set("x-nonce", nonce)
   requestHeaders.set("Content-Security-Policy", csp)
@@ -66,48 +41,18 @@ export function middleware(request: NextRequest) {
 }
 ```
 
-## script タグに nonce を渡す
+- 自分で書く `<Script>` や script には、`(await headers()).get("x-nonce")` で読んだ値を `nonce` に渡す。
+- matcher では、CSP の要らない静的ファイル（`_next/static`・`_next/image`・`favicon.ico`）と `next/link` の prefetch を除く。**同じ proxy に認証のリダイレクトを置くなら、prefetch は除かない**（除外はクライアントが付けられるヘッダで決まり、認証も飛ばせる）。
 
-App Router では `headers()` から nonce を読み、`<Script nonce={nonce}>` や手書き script に付与する。Next.js は nonce 付きの場合に自前の inline script へも nonce を伝播する。
+## 違反が出たとき
 
-```typescript
-// app/layout.tsx
-import { headers } from "next/headers"
+- 初期の JS が `script-src` で止まる: リクエストヘッダに CSP を載せていないか、ページが静的に作られている（「先に決めること」の方法で動的にする）。
+- inline style が止まる: 外部 CSS か nonce 付きへ移せないかを先に見る。
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined
-  return (
-    <html>
-      <body>{children}</body>
-    </html>
-  )
-}
-```
+## 緩めるのは必要な分だけ
 
-## よくある違反と対処
+ライブラリの実際の挙動で要ると確かめた分だけ緩め、どのライブラリの何のためかをコメントに残す（依存を外したときに締め直すため）。
 
-| 症状（コンソールの違反） | 不足ディレクティブ / 対処 |
-|---|---|
-| `script-src ... refused` で初期 JS が動かない | nonce が script に伝播していない（middleware で `x-nonce` をリクエストヘッダにも載せる） |
-| dev だけ `eval` 違反 | dev 分岐に `'unsafe-eval'`（HMR 用・prod には足さない） |
-| `connect-src` で dev の HMR が切れる | dev 分岐に `ws: wss:` |
-| inline style が `style-src` 違反 | まず該当スタイルを外部 CSS / nonce 付きへ移す。ランタイム注入で回避不能な場合のみ緩和（下記） |
-
-## ライブラリ依存の緩和（必要時のみ）
-
-一部のクライアントライブラリはランタイムに inline style や Web Worker（blob URL）を注入し、nonce ベースでは賄えないことがある。その場合だけ**該当ディレクティブを最小限**緩める。
-
-- ランタイムに inline style を注入するライブラリ（ポップオーバー配置・アニメーション・テーマ切替系）→ `style-src` に `'unsafe-inline'` を足す。まず外部 CSS / nonce 付きで賄えないか先に検討する。
-- Web Worker を `blob:` URL から生成するライブラリ（エディタ・重い変換処理系）→ `worker-src 'self' blob:` を足す。
-- 外部ストレージ（オブジェクトストレージの公開ホスト等）からの画像 → `img-src` にそのオリジンを追加:
-
-```typescript
-const storageOrigin = process.env.NEXT_PUBLIC_STORAGE_PUBLIC_URL
-  ? new URL(process.env.NEXT_PUBLIC_STORAGE_PUBLIC_URL).origin
-  : ""
-const imgSrc = storageOrigin
-  ? `img-src 'self' data: blob: ${storageOrigin}`
-  : "img-src 'self' data: blob:"
-```
-
-緩和を入れたら**なぜ必要か（どのライブラリの何の挙動か）を Why コメントで残す**。後で依存を外したときに締め直せるようにする。
+- 実行時に inline style を注入するライブラリ（ポップオーバーの配置・アニメーション・テーマ切替）: `style-src` を `'self' 'unsafe-inline'` にする。
+- `blob:` URL から Web Worker を作るライブラリ（エディタ・重い変換）: `worker-src 'self' blob:`。
+- 外部ストレージの画像: `img-src` にそのオリジンだけを足す。
