@@ -1,4 +1,4 @@
-# Valkey service-fragment（AWS ElastiCache 相当のローカルキャッシュ／キュー）
+# Valkey の断片（AWS ElastiCache 相当のローカルキャッシュ／キュー）
 # base に -f で合成して使う。Redis 互換（valkey-cli / redis クライアントで接続）。
 # 使用方法:
 #   ./scripts/dev-up.sh "-f compose.yaml -f compose.valkey.yml"
@@ -9,7 +9,7 @@
 # .env.example に置く項目:
 #   VALKEY_PORT=6379
 #
-# アプリ側: ホスト=valkey / ポート=6379（CACHE_URL=redis://valkey:6379。キー名は designing-aws の env-mapping.md の CACHE_ 接頭辞）。
+# アプリ側: ホスト=valkey / ポート=6379（CACHE_URL=redis://valkey:6379。キャッシュの接続先のキーは CACHE_ で始める）。
 #   本番 ElastiCache へは接続先ホストを env 切替。
 # compose-spec 準拠: `version:` キーは書かない。
 
@@ -35,6 +35,6 @@ volumes:
   valkey-data:
     name: {project}-valkey-data
 
-# ネットワークの top-level 宣言は base（compose.yaml）に任せ、fragment 側では宣言しない。
-# fragment 側で `external: true` 宣言するとマージで base を上書きし
+# ネットワークの top-level 宣言は base（compose.yaml）に任せ、断片の側では宣言しない。
+# 断片の側で `external: true` 宣言するとマージで base を上書きし
 # ネットワーク事前作成が必須になる。宣言を省けば base が自動作成し合成 `up` がそのまま通る。

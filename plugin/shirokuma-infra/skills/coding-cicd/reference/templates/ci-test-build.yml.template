@@ -10,6 +10,9 @@
 #
 # カスタマイズ箇所（すべて置換必須）:
 #   - {PACKAGE_MANAGER}: npm / pnpm / yarn
+#       pnpm は、setup-node の前に pnpm を入れる step（pnpm/action-setup）が要る（無いと
+#       cache: 'pnpm' で失敗する）。install の行は npm なら npm ci、Yarn 2 以降なら
+#       yarn install --immutable に替える（Yarn 1 は --frozen-lockfile のまま）。
 #   - {LOCK_FILE}: package-lock.json / pnpm-lock.yaml / yarn.lock
 #   - {NODE_VERSION}: LTS 系列（例: 24）。`.nvmrc` / `.node-version` があればその値。
 #       cdk-nextjs をデプロイ先にする構成は v24（Dockerfile の node:24-alpine と揃える）
@@ -90,7 +93,7 @@ jobs:
       - name: Install dependencies
         run: {PACKAGE_MANAGER} install --frozen-lockfile
         # npm の場合: npm ci
-        # yarn の場合: yarn install --immutable
+        # Yarn 2 以降の場合: yarn install --immutable
 
       - name: Run lint
         run: {PACKAGE_MANAGER} run lint

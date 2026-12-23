@@ -1,100 +1,38 @@
 # 境界設計パターン（server/client 境界・データ取得層）
 
-server/client コンポーネント境界、server action のデータフロー、データ取得層・状態管理・キャッシュの設計判断のためのパターン比較テーブル。SKILL.md 本文「設計観点 2（server/client 境界）」「設計観点 3（server action のデータフロー）」の詳細展開。
+server/client の境界と、書き込みの口・再検証について、設計で決めることと守ることを置く。
 
-## server/client コンポーネント境界
+## 境界の原則
 
-| パターン | 使用場面 | 例 |
-|---------|---------|-----|
-| Server Component（デフォルト） | 静的コンテンツ、データ取得、非インタラクティブ | ページ、レイアウト、データ表示 |
-| Client Component（`"use client"`） | イベントハンドラ、useState、useEffect、ブラウザ API | フォーム、インタラクティブウィジェット |
-| コンポジション（Server が Client を包む） | 静的 + インタラクティブの混在 | Server がデータ取得し Client フォームに渡す |
-| Client-only サブツリー | 高度にインタラクティブなセクション | ドラッグ&ドロップ付きダッシュボード |
+- page / layout / セクションは server のまま、インタラクティブな末端（フォーム・トグル・メニュー）だけを client にする。`"use client"` のファイルから import されるものはすべて client のバンドルに入る。
+- 境界を越えて渡してよいのは、シリアライズ可能な props と server action の参照だけ。**秘密情報（API キー・接続文字列・セッション秘密）は渡さない**。
+- データは server で取り、互いに依存しない取得は並列にする。client での取得は、ユーザー操作に応じた追加取得などの理由があるときだけにする。
 
-### 境界ルール（基本原則: 境界を浅く保つ・client を葉に寄せる）
+## server/client の合成
 
-```
-Page (Server)
-  → レイアウトセクション (Server)
-    → データ表示 (Server)
-    → インタラクティブウィジェット (Client)
-      → Client の子要素 (Client - 境界は継承)
-```
+- データを取る部品は server に保ち、client の部品へは props か `children` / スロットで渡す。client のファイルから import したものはすべて client になるが、`children` で渡した中身は server のまま残る（例: client の `<Modal>` に server で描いた中身を渡す）。
+- 状態は、サーバーで取れるものは props、共有したい絞り込み・並び替えは URL の search params、client だけの共有状態は Context で持ち、外部ストアは足りないときだけ足す。
 
-`"use client"` は可能な限り深い階層に配置する。データ取得コンポーネントは Server Component に保つ。
+## 書き込みの口: server action か route handler か
 
-### コンポジションパターン
+| 条件 | 選ぶもの |
+|------|---------|
+| 同一オリジンのフォーム送信・変更 | server action |
+| 認可を経路の一覧で一元管理する構成 | route handler（[route-design.md](route-design.md) の最後の節） |
+| Webhook・サードパーティのクライアント・外部へ公開する API | route handler |
 
-| パターン | 使用場面 | 例 |
-|---------|---------|-----|
-| Container/Presentational | データ取得と表示の分離 | `UserContainer`（Server）→ `UserCard`（Client） |
-| スロットパターン | 柔軟なレイアウト構成 | `<Layout sidebar={<Sidebar />}>` |
-| children 経由のレンダープロップス | Server Component が Client にコンテンツを渡す | `<Modal>{serverContent}</Modal>` |
-| 並列データ取得 | 独立したデータソース | `Promise.all([getUser(), getPosts()])` |
+どちらでも、認証・入力検証・認可をその口の中で行う。**CSRF 対策（Origin と Host の比較）が組み込まれているのは server action だけ**なので、cookie で認証する route handler では Origin の検証を自分で入れる。破壊的な操作にはレート制限を設計に入れる（組み込みの保護には無い）。
 
-## データ取得層（Server Actions vs API Routes）
+### server action の中の順序
 
-| 基準 | Server Actions | API Routes |
-|------|---------------|------------|
-| 同一オリジンのフォーム送信 | 推奨 | オーバーヘッド |
-| 外部 API 連携 | 可能だが不自然 | 推奨 |
-| Webhook エンドポイント | 非対応 | 推奨 |
-| プログレッシブエンハンスメント | 組み込み | 手動対応 |
-| ファイルアップロード | 対応（FormData） | 対応 |
-| サードパーティクライアントアクセス | 非対応 | 推奨 |
+設計では、action ごとに次の順で何をするかを書く。
 
-### Server Action のデータフロー（設計観点 3 の標準順序）
+1. **認証**: 最初に確かめる。読み取りだけの action でも省かない（action は公開の HTTP エンドポイントである）。
+2. **入力検証**: zod 等のスキーマで server 側で行い、検証を通った明示のフィールドだけを後へ渡す。
+3. **認可**: 更新・削除の前に、そのユーザーがそのリソースを操作してよいか（所有権・ロール）を確かめる。
+4. **処理**: 複数のテーブルにまたがる書き込みはトランザクションでまとめる。
+5. **再検証・リダイレクト**: 下の「再検証」で決めた範囲を消す。
 
-認証 → 入力検証（zod 等）→ 処理 → 再検証/revalidate の順で構成する。client から呼ぶ境界を明示する。
+## 再検証
 
-1. **認証チェック**: 先頭でセッションを検証
-2. **入力バリデーション**: zod スキーマでバリデーション
-3. **認可**: 所有権/権限を検証
-4. **処理**: ビジネスロジック実行
-5. **再検証**: `revalidatePath()` / `revalidateTag()` で関連キャッシュを失効
-6. **CSRF 防御**: フレームワークレベルで組み込み（Server Actions 既定）。レート制限は破壊的操作に対して実施
-
-### Server Action の構成パターン
-
-| パターン | 使用場面 | 構成 |
-|---------|---------|------|
-| ファイル単位の単一アクション | シンプルな CRUD | `lib/actions/create-user.ts` |
-| グループ化アクション | 関連する操作 | `lib/actions/user-actions.ts` |
-| 再検証付きアクション | 変更後 | `revalidatePath()` / `revalidateTag()` |
-| リダイレクト付きアクション | 作成/削除後 | `redirect('/path')` |
-
-## 状態管理の選択
-
-| アプローチ | 使用場面 | トレードオフ |
-|-----------|---------|------------|
-| Server Component props | 静的またはサーバー取得データ | 最もシンプル、クライアント JS なし |
-| URL search params | フィルタ/ソート可能なリスト | 共有可能だが型が限定的 |
-| React Context | 共有クライアント状態（テーマ、認証） | 変更時に再レンダリング |
-| 外部ストアライブラリ | 複雑なクライアント状態 | 追加依存関係 |
-| Server Actions + revalidation | 変更 → 再取得サイクル | フレームワークネイティブ |
-
-## キャッシュ戦略
-
-| レイヤー | メカニズム | 使用場面 |
-|---------|-----------|---------|
-| リクエスト重複排除 | Server Components での `fetch` | 複数コンポーネントで同じリクエスト |
-| データキャッシュ | `revalidate` オプション付き `fetch` | API レスポンス |
-| フルルートキャッシュ | 静的/動的レンダリング | ページ全体 |
-| ルーターキャッシュ | クライアントサイドナビゲーション | 以前訪問したルート |
-
-### 再検証パターン
-
-| パターン | 使用場面 |
-|---------|---------|
-| `revalidatePath('/path')` | 特定ページに影響する変更後 |
-| `revalidateTag('tag')` | タグ付き fetch に影響する変更後 |
-| `router.refresh()` | クライアントサイド強制リフレッシュ |
-| 時間ベース（`revalidate: 60`） | 半静的データの stale-while-revalidate |
-
-## アンチパターン
-
-| パターン | 問題 | 代替案 |
-|---------|------|--------|
-| 静的コンテンツに Client Component | 不要なバンドルサイズ増 | Server Component を使用 |
-| 同一オリジンの変更に API Route | 余分なネットワークホップ | Server Actions を使用 |
-| 3 階層以上の Props バケツリレー | 密結合 | コンポジションまたはコンテキスト |
+変更ごとに、古い表示が残る範囲（route か tag か）を挙げ、`revalidatePath` / `revalidateTag` / `updateTag` のどれで消すかを決める。更新頻度の低い一覧は時間ベースの `revalidate` でもよい。

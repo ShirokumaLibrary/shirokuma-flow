@@ -6,6 +6,7 @@
  * 構造の順序（SKILL.md 規約 2）: 認証 → 入力検証（zod 等）→ 処理 → revalidate/redirect。
  */
 // テンプレート変数: {{name}}=小文字単数形 / {{Name}}=PascalCase 単数形
+// - 先に用意するもの: `zod`（依存に足す）・認証層・データ層。
 // - 認証（requireUser）とデータ層（db）はプロジェクトの実装に置き換える。
 // - client 入力（formData / 引数）は信頼しない。検証前に使わない。
 // - どの画面がどの action を使うかは、その page の `@usedActions` に書く（feature-map は page ファイルだけを読む）。

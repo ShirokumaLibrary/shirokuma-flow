@@ -153,7 +153,9 @@ export class DataStack extends cdk.Stack {
     // --- 資格情報（Secrets Manager）--------------------------------------
     // 名前を固定し、WebStack は `fromSecretNameV2` で名前解決する（export 不使用）。
     this.dbSecret = new rds.DatabaseSecret(this, 'DbSecret', {
-      username: 'admin',
+      // 既に動いている DB では、ユーザー名を今の値のままにする。変えると Secret に新しい版ができるだけで DB へは届かず、
+      // 接続できなくなりうる（`cdk diff` に DB の変更が出ない）。storageEncrypted の変更は DB の置き換えになり、データを失いうる。
+      username: 'dbadmin', // `admin` は RDS の PostgreSQL の予約語で使えない
       secretName: names.dbSecretName,
     });
 
@@ -192,6 +194,7 @@ export class DataStack extends cdk.Stack {
         vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
         securityGroups: [this.dbSecurityGroup],
         port,
+        storageEncrypted: true,
         deletionProtection: isProd,
         removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
         // ACU 最小運用。min 0 許容は版依存（上記版照合）。
@@ -272,7 +275,7 @@ export class DataStack extends cdk.Stack {
 //       （`Fn.importValue` は使わない＝削除ロック回避）。
 //
 // 注意（本テンプレでの扱い）:
-//   cdk-nextjs は experimental v0.x。実 prop 名（`relativePathToWorkspace` 等）・construct 名・
+//   cdk-nextjs は experimental v0.x。実 prop 名（`buildDirectory` 等）・construct 名・
 //   `overrides` の構造はピン版の型定義（`node_modules/cdk-nextjs`）を正として照合する
 //   （どの construct があるかは `nextjs-deploy.md` の「4 アーキテクチャ construct の選定マトリクス」を見る）
 //   （実照合は実装時〔coding-cdk〕に、実 prop 名・overrides 構造をピン版の型定義と突き合わせる）。
@@ -323,14 +326,21 @@ export class WebStack extends cdk.Stack {
     // new NextjsGlobalFunctions(this, 'Site', {
     //   // Next.js プロジェクトの場所（coding-cdk の `cdk-nextjs-construct.md` と同じ prop 名。
     //   // 実名はピン版の型定義で照合する）。
-    //   relativePathToWorkspace: '.',
-    //   environment: {
-    //     DATABASE_HOST: dbEndpoint,
-    //     DATABASE_PORT: dbPort,
-    //     // 資格情報は Secrets Manager 参照を Lambda 環境へ注入（値は実行時解決）。
-    //     DATABASE_SECRET_ARN: dbSecret.secretArn,
+    //   buildDirectory: '.',
+    //   healthCheckPath: '/api/health', // 0.5 系では必須。0.8 系の Functions には無い
+    //   overrides: {
+    //     nextjsFunctions: {
+    //       // 0.5 系の prop 名。0.8 系は functionProps（ピン版の型定義で照合する）。
+    //       dockerImageFunctionProps: {
+    //         environment: {
+    //           DATABASE_HOST: dbEndpoint,
+    //           DATABASE_PORT: dbPort,
+    //           // 資格情報は Secrets Manager 参照を Lambda 環境へ注入（値は実行時解決）。
+    //           DATABASE_SECRET_ARN: dbSecret.secretArn,
+    //         },
+    //       },
+    //     },
     //   },
-    //   // overrides: { ... } // 構造はピン版の型定義で照合する。
     // });
 
     // --- Lambda VPC アタッチ（本テンプレの射程外・別途検討）------------------
@@ -367,7 +377,7 @@ export class WebStack extends cdk.Stack {
     //        availabilityZones: this.availabilityZones,
     //        privateSubnetIds: <a. の SSM StringList を解決した id 群>,
     //      })` で import し、cdk-nextjs の overrides から Lambda へ渡す。
-    //   c. 解決した dbSecurityGroupId 宛ての ingress を DataStack 側 SG に足す
+    //   c. WebStack の側で、解決した dbSecurityGroupId の SG に ingress を足す
     //      （疎結合のため相互の SG 直接参照は避け、id ベースで解決）。
 
     // 参照が未使用にならないよう明示（骨子段階の lint 回避・実装時は construct へ渡す）。
@@ -415,7 +425,7 @@ export class WebStack extends cdk.Stack {
 //   environment: env,
 //   projectName: '{project-name}',
 //   databaseFlavor: 'aurora-postgres',
-//   attachToDataVpc: false, // RDS へ到達するなら true（VPC アタッチ・NAT トレードオフ参照）
+//   attachToDataVpc: false, // true にするだけでは RDS へ届かない（配線を WebStack の「Lambda VPC アタッチ」の手順で足す）
 // });
 //
 // // export/import ではなく明示依存で「順序のみ」を担保（削除ロックは発生しない）。

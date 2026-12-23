@@ -1,9 +1,6 @@
 # EPIC 親本文雛形
 
-EPIC（親 Issue）を起案・整備する際の本文雛形。埋めれば EPIC 親本文になる。**Integration ブランチ節を必ず含める**（サブ Issue の PR ターゲット解決に使われる）。
-
-> 階層モデル: 課題 → 設計（=1）→ 計画（複数可）→ PR。EPIC は `IssueType = EPIC`（継続型・auto-close しない。タイトル接頭辞 `EPIC:` は org に EPIC 型が無い環境向けの互換フォールバック）。親子は IssueType でなく**構造（sub-issue 関係）**で成立する。
-> サブ Issue の参照は**実 Issue 番号で手書き**（再ペアレント確定後・プレースホルダを残さない）。状態遷移は orchestrator が flow verb で行う。
+EPIC（親 Issue・`IssueType = EPIC`）の本文雛形。サブ Issue の参照は、再ペアレントの後に確定した実番号で書く。
 
 ## 構造
 
@@ -27,7 +24,7 @@ EPIC（親 Issue）を起案・整備する際の本文雛形。埋めれば EPI
 
 > サブ Issue の PR はこの Integration ブランチをターゲットにする（`branch-workflow`）。
 > サブ Issue は Integration ブランチから分岐し、Integration ブランチへ PR を出す。
-> 全サブ完了後、Integration ブランチから本流への最終 PR を出す。
+> 全サブ完了後、この EPIC を閉じる前に、Integration ブランチから本流への最終 PR を出す。
 
 ## サブ Issue 構成
 
@@ -59,7 +56,7 @@ EPIC（親 Issue）を起案・整備する際の本文雛形。埋めれば EPI
 
 ## 書き方の要点
 
-- **Integration ブランチ節は必須**: 統合ブランチの検出順（規範 `branch-workflow`）で最初に読まれる節で、サブ Issue の PR ターゲットを決める担い手が `## Integration ブランチ` 見出し直後のバッククォート内のブランチ名を読む（CLI はこの節を読まない）。見出し名・記法を崩さない。
-- **継続型と完了型の区別**: 継続型（EPIC / Research）は子が全 Done でも親は人が閉じる。完了型は子全 Done で親も Done（`status-policy`）。`cancel`（NOT_PLANNED）か `duplicate`（DUPLICATE）で閉じた子は「完了」に数えない。
-- **サブの親は EPIC**: 束ねるサブは EPIC を親に持たせる（再ペアレント）。サブの IssueType は親から継承せず各タスクに適切な型を付ける。
+- **Integration ブランチ節は必須**: 子の PR のターゲットを決める担い手が、`## Integration ブランチ` 見出し直後のバッククォート内のブランチ名を最初に読む（検出順は規範 `branch-workflow`）。見出し名・記法を崩さない。ブランチは最初に始まった子の作業セッションが作るので、起案のときに手で作らない（作成と最終 PR の順序の正本は skill `implement-flow` の `reference/docs/issue-run.md`「PR やブランチが 2 本以上になる課題」）。
+- `cancel` か `duplicate` で閉じた子は「完了」に数えない。
+- サブの IssueType は親から継承せず、各タスクに合う型を付ける。
 - **数量の節間一致**: サブ Issue 構成・実行順序・完了の定義で参照するサブ数を一致させる。

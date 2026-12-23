@@ -13,6 +13,7 @@
 //   （`shirokuma-flow nextjs feature-map` は page ファイルだけを読む。route はファイルの位置から導く）。
 // - @screenshot 系は視覚確認が要る画面のみ（不要なら 3 行とも削除。
 //   @screenshot-auth は required|none|optional、@screenshot-waitFor <値> も指定可）。
+// - 先に用意するもの: 一覧の部品 `@/components/{{name}}-table`（`items` を受ける）と server action。
 // - データ取得は server component で直接行い、client へは props で渡す。
 
 import { Suspense } from "react"

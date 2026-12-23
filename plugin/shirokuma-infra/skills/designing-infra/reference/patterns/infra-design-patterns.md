@@ -1,92 +1,55 @@
 # ローカル開発インフラ設計パターン
 
-docker-compose サービス構成・Dockerfile マルチステージ設計の決定フレームワーク詳細。SKILL.md 本文の判断骨格を補う設計リファレンス。
+設計で決めることと、その既定を置く。プロジェクトの `CLAUDE.md` に決まりがあれば、それを優先する。
+
+## 命名・ポート・版
+
+- コンテナは `{project}-{service}`、ボリュームは `{project}-{service}-data`、ネットワークは `{project}-network`（同じホストの別プロジェクトと衝突させない）。
+- 既定のポート: PostgreSQL 5432・アプリ 3000・Valkey 6379・Mailpit 1025 / 8025・LocalStack 4566。
+- PostgreSQL と Valkey は、本番の AWS が提供する最新の系列にローカルも揃える。版は `shirokuma-flow versions --docker postgres valkey/valkey --node-lts --aws-rds postgres --aws-elasticache valkey` で確かめ、確かめられなかった要素は人に伝える。
 
 ## サービス構成設計
 
-### サービス分類
-
-| カテゴリ | サービス例 | 設計観点 |
+| 分類 | 例 | 決めること |
 |---------|-----------|---------|
-| アプリケーション | Next.js、Node.js API | ホットリロード設定、env ファイル |
-| データベース | PostgreSQL、MySQL | 永続化ボリューム、初期化スクリプト |
-| キャッシュ | Valkey（Redis 互換） | 揮発性 vs 永続化の選択 |
-| メッセージング | RabbitMQ、Kafka | 管理 UI ポート |
-| AWS エミュレーション | LocalStack | サービス設定、起動順序 |
-| 補助ツール | Mailpit、Adminer | 開発時のみ起動 |
+| アプリ | Next.js・Node.js の API | コンテナで動かすか、ホストで動かすか |
+| DB | PostgreSQL・MySQL | 永続化・初期化 SQL |
+| キャッシュ | Valkey | データを残すか |
+| メッセージング | RabbitMQ・Kafka | 管理 UI のポート |
+| AWS エミュレーション | LocalStack | 使うサービス・版と認証トークン（2026-12 時点の統合イメージ（`latest`）は認証トークンが無いと起動せず、無償プランは非商用に限られる。旧版に固定すれば無しで動くが更新を受けられない。どちらにするかは人に確かめる） |
+| 補助 | Mailpit・Adminer | 要るときだけ重ねる断片にするか |
 
-### サービス設計判断
-
-| 観点 | 設計内容 |
-|-----|---------|
-| 依存関係 | `depends_on` と `healthcheck` でサービス起動順序を制御 |
-| ネットワーク | サービス間通信のネットワーク設計（bridge vs custom network） |
-| ボリューム | データ永続化 vs ホットリロード用バインドマウントの使い分け |
-| 環境変数 | `.env` ファイル管理、`.env.example` テンプレート |
-| ポート管理 | 外部公開ポートとコンテナ内ポートのマッピング |
+- **base は db とアプリだけにし、ほかは断片（`compose.<用途>.yml`）で使う分だけ重ねる**。
+- 起動順は `healthcheck` と `depends_on` の `condition: service_healthy` で決める。
+- ホスト側のポートは `127.0.0.1` に束ね、`.env` でずらせるようにする。
 
 ## Dockerfile 設計（マルチステージビルド）
 
-### ステージ設計
+| ステージ | 中身 |
+|---------|---------|
+| `base` | ランタイムとパッケージマネージャー |
+| `deps` | 全依存の `node_modules`（devDependencies を含む。ビルドと開発の両方が使う） |
+| `dev` | `deps` + ソース + 開発サーバー（compose の `target: dev` が名指す。本番のイメージに含めない） |
+| `builder` | ビルド |
+| `runner` | 本番の実行に要るものだけ・non-root |
 
-| ステージ | 目的 | 含む内容 |
-|---------|------|---------|
-| `base` | 共通の依存関係 | ランタイム、パッケージマネージャー |
-| `deps` | 依存関係インストール | 全依存の `node_modules`（devDependencies を含む。ビルドと開発の両方が使う） |
-| `dev` | ローカル開発（compose の `target: dev` が名指す） | `deps` の `node_modules` + ソース、開発サーバの起動 |
-| `builder` | ビルド実行 | TypeScript コンパイル、アセットビルド |
-| `runner` | 本番実行 | 最小限のランタイム + ビルド成果物 |
+- ステージの名前は変えない（`coding-infra` の compose の雛形が `target: dev` でこの名前を指す）。
+- cdk-nextjs をデプロイ先にするなら `builder` と `runner` は作らない（本番用の Dockerfile は cdk-nextjs が作る）。
+- ベースイメージは `node:{version}-alpine`、ネイティブモジュールが動かなければ `-slim`。版は固定し、`latest` を使わない。
 
-ステージ名と中身は coding-infra の `reference/patterns/dockerfile.md`（「Next.js standalone output マルチステージビルド」「ローカル開発用の dev ステージ」）の Dockerfile と同じにする。`dev` は本番イメージには含めない。
+## 設計に書くこと
 
-### ベースイメージ選定
+- サービスの一覧（イメージ・役割・公開するポート・依存先）
+- ボリューム（named か bind か・目的）
+- Dockerfile のステージ（作るもの・作らないもの）
+- 環境変数（`.env.example` に載せるもの）
+- 主要な決定と根拠
 
-| 判断基準 | 推奨 |
-|---------|------|
-| セキュリティ重視 | `node:{version}-alpine` |
-| 互換性重視 | `node:{version}-slim` |
-| 開発利便性 | `node:{version}-bookworm` |
+## 確かめること
 
-バージョンはピン固定する（`latest` を避ける）。docker-compose の `version:` フィールドは v3.8+ で非推奨で、`compose-spec` 準拠を推奨する。
-
-## 設計出力テンプレート
-
-```markdown
-## ローカル開発インフラ設計
-
-### サービス構成
-| サービス名 | イメージ | 役割 | 公開ポート | 依存サービス |
-|-----------|---------|------|-----------|------------|
-| {service} | {image} | {role} | {ports} | {deps} |
-
-### ボリューム設計
-| ボリューム名 | タイプ | 目的 |
-|-----------|-------|------|
-| {volume} | named/bind | {purpose} |
-
-### Dockerfile マルチステージ設計
-{ステージ構成と各ステージの役割}
-
-### ポート割り当て
-| サービス | ホストポート | コンテナポート |
-|---------|-----------|--------------|
-| {service} | {host} | {container} |
-
-### 環境変数設計
-{.env ファイルの構成方針}
-
-### 主要決定事項
-| 決定 | 選択 | 根拠 |
-|-----|------|------|
-| {トピック} | {内容} | {理由} |
-```
-
-## レビューチェックリスト
-
-- [ ] 全サービスに `healthcheck` が設定されている（本番準拠サービス）
-- [ ] `depends_on` が `condition: service_healthy` を使用している
-- [ ] ポートが他サービスと競合しない
-- [ ] データ永続化が必要なサービスに named volume が設定されている
-- [ ] `.env.example` のテンプレートが存在する
-- [ ] Dockerfile でバージョンピン固定されている（`latest` を避ける）
-- [ ] マルチステージビルドで本番イメージが最小化されている
+- [ ] ほかが待つサービスに `healthcheck` があり、`depends_on` が `service_healthy` を待つ
+- [ ] ポートが既存の割り当てと競合しない
+- [ ] 残すべきデータに named volume がある
+- [ ] `.env.example` があり、秘密の値を含まない
+- [ ] イメージの版が固定されている
+- [ ] 本番のイメージに開発の依存と秘密値が入らない

@@ -1,13 +1,15 @@
 ---
 name: writing-manual
-description: Diátaxis ベースの体系的マニュアル（Markdown）を執筆する（短い解説向け・HTML が要るなら writing-html-explainer）。Use when マニュアルを執筆するとき、tutorial/how-to/reference を書き分けるとき。
+description: Diátaxis ベースの体系的マニュアル（Markdown）を執筆する（図や色分けが要る HTML の解説は writing-html-explainer）。Use when マニュアルを執筆するとき、tutorial/how-to/reference を書き分けるとき。
 model: opus
 disable-model-invocation: true
 ---
 
 # writing-manual（Diátaxis マニュアル執筆）
 
-Markdown で体系的なマニュアルを書く。
+- **目的**: Markdown で体系的なマニュアルを書く。
+- **始める条件**: 課題か人の依頼が、マニュアル（Markdown の文書）の執筆を求めている。
+- **完了**: 決めた置き場に 1 区分で書き、`shirokuma-flow lint docs` が通った。
 
 ## Diátaxis 4 区分（混ぜない）
 | 区分 | 目的 | 読者の状態 |
@@ -20,8 +22,8 @@ Markdown で体系的なマニュアルを書く。
 1 ドキュメントは 1 区分に寄せる。混在は読者を迷わせる。
 
 ## 使い分け
-- 短い・テキストで足りる → **writing-manual（Markdown）**。
-- 情報密度が高く視覚整理（図・カラー分類・TOC）が読みやすさに直結 → **writing-html-explainer（HTML）**。
+- 短い・テキストで足りる → writing-manual（Markdown）。
+- 情報密度が高く視覚整理（図・カラー分類・TOC）が読みやすさに直結 → writing-html-explainer（HTML）。
 
 ## 置き場
 書き始める前に、読み手（一般の利用者か・組織内の運用者か）で置き場を決める。正本は規範 `docs-placement`（`shirokuma-flow rules show docs-placement`）で、組織内の運用マニュアルの正本と HTML の入口ビューの扱いもそこにある。

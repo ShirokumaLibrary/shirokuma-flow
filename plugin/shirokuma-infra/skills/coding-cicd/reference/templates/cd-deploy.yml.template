@@ -24,6 +24,9 @@
 #
 # カスタマイズ箇所（すべて置換必須）:
 #   - {PACKAGE_MANAGER}: npm / pnpm / yarn
+#       pnpm は、setup-node の前に pnpm を入れる step（pnpm/action-setup）が要る（無いと
+#       cache: 'pnpm' で失敗する）。install の行は npm なら npm ci、Yarn 2 以降なら
+#       yarn install --immutable に替える（Yarn 1 は --frozen-lockfile のまま）。
 #   - {LOCK_FILE}: package-lock.json / pnpm-lock.yaml / yarn.lock
 #   - {NODE_VERSION}: LTS 系列（例: 24）。`.nvmrc` / `.node-version` があればその値。
 #       cdk-nextjs をデプロイ先にする構成は v24（Dockerfile の node:24-alpine と揃える）
@@ -48,9 +51,10 @@
 #            5) 本ヘッダの {DEV_BRANCH} 解説ブロック（この項目自体）も削除する
 #               ★ 削除しないと、下記「置換確認」の grep 検査に {DEV_BRANCH} が
 #                 コメントとして引っかかり続け、正しく削除した人ほど検査に落ちる。
-#          workflow_dispatch から dev へ手動デプロイしたい場合は、上記 2)〜5) を
-#          行わず、deploy-dev の if から push 側の条件式だけを削って
-#          workflow_dispatch 側を残す（options の 'dev' もそのまま残す）。
+#          workflow_dispatch から dev へ手動デプロイしたい場合は、上記 2)〜4) を
+#          行わず（1 と 5 は行う）、deploy-dev の if から push 側の条件式だけを削って
+#          workflow_dispatch 側を残す（options の 'dev' もそのまま残す）。Job 2 の見出しの
+#          コメントに残る {DEV_BRANCH} も消す（残すと「置換確認」の検査に落ちる）。
 #   - deploy ステップ: ECS / Lambda / S3 等プロジェクトのデプロイ方式に変更
 #
 # 配置の前に直す箇所（プレースホルダではない）:

@@ -1,160 +1,68 @@
 # ローカル↔本番マッピングテーブル
 
-ローカル開発環境（docker-compose）と本番 AWS サービスの対応表。
+compose で使っているサービス（base と断片）を洗い出し、この表で本番のリソースを引く。**断片を足していないサービスは、本番のリソースも要らない**。
 
 ## サービスマッピング一覧
 
-| ローカルサービス | イメージ例 | 本番 AWS サービス | 備考 |
-|---------------|---------|----------------|------|
-| PostgreSQL | `postgres:18` | RDS PostgreSQL / Aurora PostgreSQL | マルチ AZ 推奨 |
-| MySQL | `mysql:8` | RDS MySQL / Aurora MySQL | マルチ AZ 推奨 |
-| Redis / Valkey | `valkey/valkey:9` | ElastiCache (Valkey エンジン) | クラスターモード検討 |
-| S3（LocalStack） | `localstack/localstack:4` | Amazon S3 | バケットポリシー・暗号化必須 |
-| SQS（LocalStack） | `localstack/localstack:4` | Amazon SQS | Standard / FIFO 選択 |
-| SNS（LocalStack） | `localstack/localstack:4` | Amazon SNS | ファンアウトパターン |
-| Mailpit | `axllent/mailpit` | Amazon SES | 送信者検証・バウンス対応 |
-| MinIO | `minio/minio` | Amazon S3 | MinIO と S3 API は互換 |
-| Elasticsearch | `elasticsearch:8` | Amazon OpenSearch Service | インデックス設計は移行可能 |
-| Minio + nginx | nginx | CloudFront + S3、または CloudFront + アプリのオリジン | 静的アセット配信。**この行は経路を確定しない**——選定と配信属性（Content-Type / 圧縮 / キャッシュ）は `static-asset-delivery.md`（同一 patterns ディレクトリ）が正本 |
-| アプリコンテナ（汎用） | カスタム | ECS Fargate / App Runner | ポート・ヘルスチェックパス確認 |
-| アプリコンテナ（Next.js） | カスタム | cdk-nextjs（`NextjsGlobalFunctions` を含む 4 構成） | 既定は `nextjs-deploy.md`（同一 patterns ディレクトリ）。next.config の `adapterPath` 追加・`output: "standalone"` 不使用が前提 |
-| nginx（リバースプロキシ） | `nginx` | ALB（Application Load Balancer） | パスベースルーティング。**本番で nginx が残るかどうかを明示する**——長時間接続（SSE / ストリーミング）を持つ設計では、残るか否かで対処が変わる（`long-lived-connections.md`〔同一 patterns ディレクトリ〕§3） |
-| DynamoDB Local | `amazon/dynamodb-local` | Amazon DynamoDB | テーブル設計の移行がほぼそのまま |
-| Lambda（SAM local） | `amazon/aws-sam-cli-emulation-*` | AWS Lambda | ランタイム・メモリ・タイムアウト確認 |
-| EventBridge（LocalStack） | `localstack/localstack:4` | Amazon EventBridge | ルール構文互換 |
-| Secrets Manager（LocalStack） | `localstack/localstack:4` | AWS Secrets Manager | 認証情報管理 |
+| ローカル | 本番 AWS | 備考 |
+|---------------|----------------|------|
+| PostgreSQL / MySQL | RDS / Aurora（同じエンジン） | 方式の選び方は [aws-resource-patterns.md](aws-resource-patterns.md) |
+| Valkey / Redis | ElastiCache（Valkey エンジン） | |
+| LocalStack の S3・SQS・SNS・EventBridge・Secrets Manager | 同名の AWS サービス | |
+| MinIO | S3 | API は互換 |
+| Mailpit | SES | 送信者の検証・バウンスへの対応が要る |
+| Elasticsearch | OpenSearch Service | |
+| MongoDB | DocumentDB | 互換性を必ず確かめる |
+| DynamoDB Local | DynamoDB | |
+| アプリ（汎用） | ECS Fargate | ポートとヘルスチェックのパスを確かめる |
+| アプリ（Next.js） | cdk-nextjs | [nextjs-deploy.md](nextjs-deploy.md)。使わないと決めたら汎用と同じ行 |
+| 静的資産を配る nginx など | CloudFront + S3、または CloudFront + アプリのオリジン | ここでは経路を決めない。[static-asset-delivery.md](static-asset-delivery.md) |
+| リバースプロキシの nginx | ALB | **本番に nginx が残るかを明示する**（長時間接続があると、対処が変わる。[long-lived-connections.md](long-lived-connections.md) の 3） |
 
-> **アプリコンテナ（Next.js）のビルド出力申し送り**: cdk-nextjs を選ぶ場合、本番用 Dockerfile は construct が自前生成し、ローカルの standalone ビルド出力を本番へ持ち出さない（ローカル compose は `target: dev` のまま据え置く。dev ステージの例は coding-infra スキルの `reference/patterns/dockerfile.md`「ローカル開発用の dev ステージ」）。**汎用コンテナ経路**（cdk-nextjs をデプロイ先にしない構成）を選ぶ場合のみ standalone マルチステージ Dockerfile を本番イメージに使う。デプロイ先の選定と互換契約は `nextjs-deploy.md`（同一 patterns ディレクトリ）。
-
-## ローカル断片合成 → 本番 CDK の動線
-
-ローカル環境構築側では、AWS エミュレーションを**サービス断片**として base compose に `-f` で合成し「使う分だけ」立てる。その断片 1 つが本番 AWS サービス群と 1:1 で対応するので、本マッピング表をたどって対応リソースを CDK で設計する:
-
-| ローカル断片 | 本番 AWS（本表で設計） |
-|------------|---------------------|
-| localstack | S3 / SQS / SNS / Secrets Manager |
-| mailpit | SES |
-| valkey | ElastiCache（Valkey エンジン） |
-
-- **動線**: ローカルで合成した断片を洗い出す → 本表で対応リソースを引く → 移行チェックリスト（後述）を満たすよう CDK スタックを設計する。断片を足していなければ本番リソースも不要、が基本（環境が使う分だけ本番に出す）。
-- **SDK 切替**: アプリ側は `AWS_ENDPOINT_URL` の有無でローカル（エミュレータ）↔本番（実 AWS）を切り替える。コードは同一で、エンドポイントと認証情報だけ env で差し替える（下記）。
+Next.js のビルド: cdk-nextjs を選んだら、standalone 出力を本番へ持ち出さない（ローカルの compose は `target: dev` のまま）。standalone のマルチステージ Dockerfile を本番のイメージに使うのは、汎用コンテナ経路だけ。
 
 ## エンドポイント切り替えパターン
 
-### 環境変数による切り替え（推奨）
-
-```dotenv
-# .env.local（ローカル開発）
-AWS_ENDPOINT_URL=http://localhost:4566
-AWS_ACCESS_KEY_ID=test
-AWS_SECRET_ACCESS_KEY=test
-AWS_DEFAULT_REGION=us-east-1   # aws CLI が読む
-AWS_REGION=us-east-1           # アプリの AWS SDK for JavaScript v3 が読む（AWS_DEFAULT_REGION は読まない）
-DATABASE_URL=postgresql://user:password@localhost:5432/myapp
-
-# .env.production（本番 — エンドポイント上書きなし）
-AWS_DEFAULT_REGION={region}
-AWS_REGION={region}
-DATABASE_URL={Secrets Manager から注入}
-# 認証情報は IAM Task Role で自動提供
-```
-
-### SDK 設定パターン
-
-```typescript
-// lib/aws-clients.ts
-import { S3Client } from "@aws-sdk/client-s3";
-import { SQSClient } from "@aws-sdk/client-sqs";
-
-// AWS_ENDPOINT_URL が在る環境だけローカル（エミュレータ）として扱う。本番には置かない
-const isLocal = !!process.env.AWS_ENDPOINT_URL;
-
-const localConfig = isLocal
-  ? {
-      endpoint: process.env.AWS_ENDPOINT_URL,
-      region: process.env.AWS_REGION, // 既定のリージョンを持たない（.env の値を使う）
-      credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? "test",
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? "test",
-      },
-      forcePathStyle: true, // S3 に必要
-    }
-  : {};
-
-export const s3Client = new S3Client(localConfig);
-export const sqsClient = new SQSClient(localConfig);
-```
-
-> **SDK v3.x**: `AWS_ENDPOINT_URL` 環境変数は AWS SDK v3.x で自動認識される。S3 の `forcePathStyle` は LocalStack 使用時のみ必要なため、環境変数で制御する。
-
-### Next.js Server Actions / API Routes でのパターン
-
-```typescript
-// lib/s3.ts — 環境に依存しないクライアント
-import { S3Client } from "@aws-sdk/client-s3";
-
-export function getS3Client(): S3Client {
-  if (process.env.AWS_ENDPOINT_URL) {
-    return new S3Client({
-      endpoint: process.env.AWS_ENDPOINT_URL,
-      region: process.env.AWS_REGION, // 直書きしない（.env の値を使う）
-      forcePathStyle: true,
-      credentials: { accessKeyId: "test", secretAccessKey: "test" },
-    });
-  }
-  // 本番: IAM Task Role が自動的に認証情報を提供
-  return new S3Client({ region: process.env.AWS_REGION });
-}
-```
+アプリのコードは同じにし、`AWS_ENDPOINT_URL` の有無だけでローカルと本番を切り替える。値は [env-mapping.md](env-mapping.md)。クライアントは、`AWS_ENDPOINT_URL` が在るときだけ、接続先・ダミーの認証情報・S3 の path style を差し替える。**本番には `AWS_ENDPOINT_URL` もアクセスキーも置かない**。
 
 ## サービス別移行チェックリスト
 
-### PostgreSQL → RDS PostgreSQL
+**RDS**
 
-- [ ] `max_connections` 設定（RDS デフォルト: インスタンスタイプに依存）
-- [ ] SSL 接続が必要（RDS はデフォルト SSL 強制可能）
-- [ ] バックアップ保持期間の設定（デフォルト 7 日）
-- [ ] マルチ AZ 有効化（本番推奨）
-- [ ] パラメータグループのカスタマイズ
+- [ ] TLS で接続する（`rds.force_ssl` の既定が有効なのは、RDS for PostgreSQL は 15 以降、Aurora PostgreSQL は 17 以降。それより前は自分で有効にする。検証は [aws-resource-patterns.md](aws-resource-patterns.md) の `verify-full`）
+- [ ] バックアップの保持期間・マルチ AZ・削除保護
+- [ ] `max_connections` とアプリのプールの合計（Lambda やタスクの数だけ増える）
 
-### Valkey → ElastiCache (Valkey)
+**ElastiCache**
 
-- [ ] クラスターモード vs スタンドアロンの選択
-- [ ] 自動フェイルオーバーの設定（マルチ AZ）
-- [ ] セキュリティグループで ECS タスクからのアクセスのみ許可
-- [ ] TLS 有効化（転送中暗号化）
+- [ ] クラスターモードの有無・自動フェイルオーバー（マルチ AZ）
+- [ ] 転送中の暗号化・セキュリティグループはアプリからだけ許す
 
-### SQS（LocalStack）→ Amazon SQS
+**SQS**
 
-- [ ] Standard Queue（順序不問）vs FIFO Queue（順序保証）の選択
-- [ ] 可視性タイムアウトの設定（処理時間の 1.5 倍を目安）
-- [ ] DLQ（デッドレターキュー）の設定（maxReceiveCount: 3 を推奨）
-- [ ] メッセージ保持期間（デフォルト 4 日、最大 14 日）
+- [ ] Standard（順序不問）か FIFO（順序保証）
+- [ ] 可視性タイムアウトは処理時間より長く・DLQ（`maxReceiveCount` は 3 が目安）・保持期間
 
-### S3（LocalStack/MinIO）→ Amazon S3
+**S3**
 
-- [ ] パブリックアクセスブロックの設定（全て有効を推奨）
-- [ ] バケット暗号化（SSE-S3 または SSE-KMS）
-- [ ] CORS 設定（フロントエンドからの直接アップロード時）
-- [ ] ライフサイクルポリシー（期限切れファイルの削除、Glacier への移行）
-- [ ] バージョニングの設定（本番バケットは有効推奨）
+- [ ] パブリックアクセスブロックをすべて有効・暗号化
+- [ ] 本番のバケットはバージョニングを有効・ライフサイクル
+- [ ] ブラウザから直接アップロードするなら CORS（要るオリジンだけ）
 
-### メール（Mailpit）→ Amazon SES
+**SES**
 
-- [ ] 送信者ドメインの検証（DNS TXT レコード）
-- [ ] サンドボックスモードからの脱出リクエスト（本番利用時）
-- [ ] バウンス・苦情通知の設定（SNS 経由）
-- [ ] 送信制限の確認（デフォルト: 1 日 200 通）
+- [ ] 送信ドメインの検証・サンドボックスの解除の申請（人が行う）
+- [ ] バウンスと苦情の通知・送信の上限
 
 ## コスト概算（ap-northeast-1、2024年時点）
 
-| サービス | 最小構成 | 月額概算 |
+| サービス | 構成 | 月額概算 |
 |---------|---------|---------|
-| RDS PostgreSQL t4g.micro（Single AZ） | 開発・ステージング向け | ~$15 |
-| RDS PostgreSQL t4g.small（Multi AZ） | 本番小規模 | ~$60 |
-| ElastiCache Valkey cache.t4g.micro | 小規模キャッシュ | ~$15 |
-| ECS Fargate（0.25vCPU / 0.5GB × 2タスク） | 最小構成 | ~$15 |
-| ALB（最小トラフィック） | — | ~$20 |
-| NAT Gateway | 各 AZ 1つ | ~$45/AZ + データ処理料 |
+| RDS PostgreSQL | t4g.micro（Single AZ・開発向け） | ~$15 |
+| RDS PostgreSQL | t4g.small（Multi AZ・小規模の本番） | ~$60 |
+| ElastiCache Valkey | cache.t4g.micro | ~$15 |
+| ECS Fargate | 0.25vCPU / 0.5GB × 2 タスク | ~$15 |
+| ALB | 最小のトラフィック | ~$20 |
+| NAT Gateway | 1 つ | ~$45/AZ + データ処理料 |
 
-> 上記は参考値。実際のコストは AWS Pricing Calculator で試算すること。
+桁を掴むための参考値。設計に書く額は AWS Pricing Calculator で、使うリージョンについて試算する。
