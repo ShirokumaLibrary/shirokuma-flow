@@ -26,7 +26,9 @@ disable-model-invocation: true
 - **`permissions` は job に要る分だけ**を明示する。
 - **production の job には必ず人の承認を付ける**（GitHub Environments の Required reviewers。使えるプランと使えないときの扱いは [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md)「GitHub Environments 承認フロー設計」）。`environment:` の名前は GitHub の側と完全に一致させる。
 - **mainline のブランチ名は決め打ちせず実測する**（`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`）。`{MAIN_BRANCH}` と `{DEV_BRANCH}` は必ず別名にする——同名だと 1 回の push で dev / staging / prod が同時に発火し、本番まで巻き込む。dev 用のブランチが無いなら、別名に置き換えず、雛形のヘッダの手順で dev 経路を消す。
+- **利用者が使うサービスは、止めない手段を既定にする**（利用者のいない開発環境は対象外）。止める手順（人が打つ手順書を含む）を書く前に、止めない手段が在るかを確かめる。設計か確定した ADR が停止を定めた段はそれに従い、変えるなら手順だけを変えず、先に設計か ADR を改める（手順と決定が食い違うと、次に読む人がどちらに従うか分からない）。
 - CD の中の CDK のデプロイは、独自に書かず `coding-cdk` スキルに任せる（同スキルが workflow の雛形を持つ）。
+- **CI のデプロイと、AI が手元から打つデプロイは別に扱う**。CI では、人が先に用意した workflow・ロール・ブランチの保護が宛先と権限を縛る（mainline への merge を AI に任せた構成では、merge の後に人は挟まらない）。手元にはその縛りが無いので、AI が本番以外の環境へ `cdk deploy` を打てるのは、導入先が宛先を宣言し、`coding-cdk` の「宣言した環境へのデプロイ」の判定が `ai` を返した回だけである。含まれるクラウドの権限の変更も、同じ節の条件で扱う。
 - DB のスキーマ変更を伴うデプロイは、戦略を決めた後に [reference/patterns/db-migration-delivery.md](reference/patterns/db-migration-delivery.md) の 4 軸を決めてから組む（決めずに入れると、失敗が後続の job へ伝わらない形になりやすい）。
 
 雛形はヘッダの「カスタマイズ箇所」を正本として `{...}` を全件置き換える。置き換え漏れの多くは赤くならない（[reference/patterns/github-actions-patterns.md](reference/patterns/github-actions-patterns.md)「雛形のプレースホルダを置き換える」）。
@@ -46,7 +48,7 @@ disable-model-invocation: true
 | ドキュメント | 内容 | 読むとき |
 |---|---|---|
 | [reference/patterns/github-actions-patterns.md](reference/patterns/github-actions-patterns.md) | プレースホルダの置き換え・OIDC と信頼ポリシー・secrets・action の固定 | workflow を書く |
-| [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md) | 戦略の実現・承認フロー・ロールバック・イメージのタグ・手元からの deploy | CD を書く |
-| [reference/patterns/db-migration-delivery.md](reference/patterns/db-migration-delivery.md) | マイグレーションの媒体・打つ位置・失敗時の扱い・ネットワーク | DB のスキーマ変更を伴う（戦略を決めた直後） |
+| [reference/patterns/deploy-strategies.md](reference/patterns/deploy-strategies.md) | 戦略の実現・承認フロー・ロールバック・デプロイの後の確かめ・イメージのタグ・手元からの deploy | CD を書く |
+| [reference/patterns/db-migration-delivery.md](reference/patterns/db-migration-delivery.md) | マイグレーションの媒体・打つ位置・失敗時の扱い・流す版・ネットワーク | DB のスキーマ変更を伴う（戦略を決めた直後） |
 | [reference/templates/ci-test-build.yml.template](reference/templates/ci-test-build.yml.template) | lint → test → build の CI | CI を作る |
 | [reference/templates/cd-deploy.yml.template](reference/templates/cd-deploy.yml.template) | dev → staging → prod の CD | CD を作る |

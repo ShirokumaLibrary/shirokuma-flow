@@ -40,9 +40,9 @@ shirokuma-flow nextjs feature-map -p .   # route ↔ 画面名 ↔ コンポー�
 shirokuma-flow nextjs routes -p .        # 追加した route が認識されているか
 ```
 
-**前提（`nextjs` verb が在る条件）**: 拡張 `@shirokuma-library/nextjs` が、CLI を起動した cwd の `package.json` の dependencies / devDependencies に在るときだけ使える。読むのはその 1 枚だけで、workspace のルートや親ディレクトリへは遡らない（モノレポでは起動した場所で在る・無いが変わる）。`shirokuma-flow describe` の subcommands に `nextjs` が出るかを、`nextjs lint` を打つのと同じ cwd で見て判定する。
+**前提（`nextjs` verb が在る条件）**: 拡張 `@shirokuma-library/nextjs` が CLI と同じ場所に入っているときだけ使える（プロジェクトの依存に在るだけでは読み込まれない）。`shirokuma-flow describe` の subcommands に `nextjs` が出るかで判定する。
 
-- **無いとき①（推奨）**: `@shirokuma-library/nextjs` を devDependency に足す（追加の設定は要らない）。
+- **無いとき①（推奨）**: `SHIROKUMA_CLI_EXTENSIONS=nextjs shirokuma-flow update` で入れる。利用者の環境の CLI も更新するので、人に確かめてから打つ。
 - **無いとき②（足せない）**: プロジェクト自身の lint（`package.json` の `lint` script）と手動の grep で代える。打っていない `nextjs lint` を「error 0」と書かない。
 
 ## 5. 命名・構造（規約 5）
@@ -81,5 +81,6 @@ shirokuma-flow lint coverage      # 実装ファイル ↔ テストファイル
 ## 9. 公開する応答と本番の観測（本番に出すアプリのとき）
 
 - [ ] `next.config` に `poweredByHeader: false` がある。既定では応答に `X-Powered-By: Next.js` が付き、既知の脆弱性を持つ版を探す手がかりになる。追試状況: 実測（Next.js 16.4.2 の既定値が `true`）
+- [ ] 未ログインで見える文言（ログイン・エラー・案内文）に、役割の名前・入れる条件・別の入口の案内が無い（在ると、攻撃者に狙う先の手がかりを与える）。その画面を使う人がログイン・登録・復旧をするのに要る案内（登録やパスワード再設定の入口など）は残すが、アカウントの有無で文言を変えない。文言を消しても認証・認可の確認の代わりにはならない
 - [ ] 本番のサーバ側エラーを追える。ログは 1 行 1 件の JSON（時刻・要求の ID・経路・エラーの名前とスタック）で出し、サーバ側の source map を作って公開しない場所に置く。本番のエラーはクライアントには要約だけが返り、ビルド後のスタックはそのままではソースの行に戻らない。追試状況: `要確認（未追試）`（source map を作る設定の名前と、ログ基盤がスタックを戻せるかは、使う版とログ基盤で確かめる）
 - [ ] CDN の後ろに置くアプリでは、クライアントの IP を CDN が上書きする専用のヘッダ 1 本だけから読み、`X-Forwarded-For` を読まない（クライアントが値を入れて送れるので、レート制限や監査ログの IP を偽れる）。CDN 側は、クライアントが送った同名のヘッダを捨てて上書きする設定にする。この読み方が安全なのは、オリジンへ CDN を経ずに届かない構成に限る（直接叩けると、専用のヘッダもクライアントが付けられる）。オリジンを CDN に絞るには、受け口（ALB ならセキュリティグループ）を CDN のオリジン向けの IP の範囲だけに開け、加えて CDN だけが付ける秘密のヘッダをオリジンの手前で確かめる（IP の範囲だけでは、同じ CDN を使う他者からも届く）。追試状況: `要確認（未追試）`（ヘッダの名前と上書きの設定は CDN ごとに違うので、使う CDN のドキュメントと本物の要求で確かめる）

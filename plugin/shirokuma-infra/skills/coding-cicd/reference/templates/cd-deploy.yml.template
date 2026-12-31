@@ -164,22 +164,48 @@ jobs:
       # デプロイステップ（プロジェクトに合わせて変更）
       # ----------------------------------------------------------
       # ECS を使用する場合:
+      # デプロイする版のイメージ（commit から作ったタグ）を指すタスク定義を登録し、そのリビジョンを
+      # サービスに指定する。--force-new-deployment だけでは、タスク定義が指すタグが変わらず、
+      # 前の版のイメージが起動し直すだけで成功に見える（追試状況: 未確認。使う環境で確かめる）。
+      # - 前の step で、このタグのイメージを push しておく。
+      # - デプロイ用ロールに ecs:DescribeTaskDefinition・ecs:RegisterTaskDefinition・
+      #   ecs:UpdateService・ecs:DescribeServices と、タスクのロールとタスク実行ロールへの
+      #   iam:PassRole が要る。
+      # - CDK が管理するサービスには使わない（登録したリビジョンが CDK の定義とずれる）。
       # - name: Deploy to ECS
+      #   env:
+      #     IMAGE: ${{ vars.ECR_REGISTRY }}/{image-name}:${{ github.sha }}
       #   run: |
-      #     aws ecs update-service \
-      #       --cluster {cluster-name}-dev \
-      #       --service {service-name} \
-      #       --force-new-deployment
+      #     aws ecs describe-task-definition --task-definition {family-name}-dev \
+      #       --query taskDefinition --output json > current.json
+      #     # コンテナ名が一致しなければ止める（イメージを替えないまま登録しない）
+      #     jq --arg image "$IMAGE" '
+      #       if any(.containerDefinitions[]; .name == "{container-name}")
+      #       then (.containerDefinitions[] | select(.name == "{container-name}")).image = $image
+      #       else error("container not found") end
+      #       | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+      #             .compatibilities, .registeredAt, .registeredBy)
+      #     ' current.json > next.json
+      #     NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://next.json \
+      #       --query taskDefinition.taskDefinitionArn --output text)
+      #     aws ecs update-service --cluster {cluster-name}-dev --service {service-name} \
+      #       --task-definition "$NEW_ARN" --query service.serviceName --output text
       #     aws ecs wait services-stable \
       #       --cluster {cluster-name}-dev \
       #       --services {service-name}
+      #     # 自動で前の版へ戻った後の安定でも、上の待ちは成功しうる。指定した版のままかを見る
+      #     RUNNING=$(aws ecs describe-services --cluster {cluster-name}-dev \
+      #       --services {service-name} --query 'services[0].taskDefinition' --output text)
+      #     [ "$RUNNING" = "$NEW_ARN" ] || { echo "::error::指定した版が動いていない"; exit 1; }
       #
       # Lambda を使用する場合:
       # - name: Deploy Lambda
       #   run: |
       #     aws lambda update-function-code \
       #       --function-name {function-name}-dev \
-      #       --image-uri ${{ vars.ECR_REGISTRY }}/{image-name}:${{ github.sha }}
+      #       --image-uri ${{ vars.ECR_REGISTRY }}/{image-name}:${{ github.sha }} \
+      #       --query FunctionArn --output text
+      #     # 返り値の全体は環境変数の値を含みうるので、ログに出す欄を絞る
       #
       # CDK を使用する場合:
       # coding-cdk の github-actions-cdk.yml.template の deploy-dev ジョブを参照
@@ -188,7 +214,7 @@ jobs:
         run: echo "dev デプロイを実装してください"
 
       - name: Notify deployment
-        if: always()
+        if: success()
         run: |
           echo "::notice::dev デプロイ完了: ${{ github.sha }}"
 
@@ -222,8 +248,9 @@ jobs:
 
       - name: Run smoke tests
         run: |
-          # スモークテスト（staging のエンドポイントに簡易リクエスト）
-          # curl -f https://staging.{your-domain}/health || exit 1
+          # スモークテスト。確かめる順（版 → 生存 → DB に届く応答 → 画面）は coding-cicd の
+          # deploy-strategies.md「デプロイの後の確かめ」。下は生存だけの例（応答の本文はログに出さない）
+          # curl -fsS -o /dev/null -w '%{http_code} /health\n' https://staging.{your-domain}/health
           echo "スモークテストを実装してください"
 
   # ============================================================
@@ -258,8 +285,8 @@ jobs:
 
       - name: Run smoke tests
         run: |
-          # 本番スモークテスト
-          # curl -f https://{your-domain}/health || exit 1
+          # 本番スモークテスト。順は staging と同じ。状態を変えない要求だけを送る
+          # curl -fsS -o /dev/null -w '%{http_code} /health\n' https://{your-domain}/health
           echo "本番スモークテストを実装してください"
 
       - name: Create deployment record

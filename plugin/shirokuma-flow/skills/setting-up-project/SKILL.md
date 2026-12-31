@@ -27,7 +27,7 @@ model: opus
 - **管理セッションのメイン**: 診断・人への問い・報告・`issue create`・状態遷移。診断で読む量が多い回は、課題を立てて診断から作業セッションで回してよい。
 - **作業セッションのメイン**: ファイルを作る・書き換える段、結線のコマンド、commit と PR（skill `committing-and-opening-pr`）。本 SKILL.md の該当の段と reference を手順書として読む。人に問わず、問いが要れば止まって依頼元へ返す。
 - **渡し方**: skill `implement-flow` の `reference/docs/issue-run.md`「作業セッションで回す回」に従い、本 skill の名前・担当させる段・その段で要る GitHub への書き込みの名指しを SendMessage に書く。
-- **SendMessage で渡さない課題**: `.shirokuma/config.yaml`・`.claude/settings.json`・`.claude/settings.local.json`・`CLAUDE.md` のどれかを書く課題（理由: 別のセッションからのメッセージは人の同意に数えられず、書き換えが止められうる）。人が作業セッションの画面で打つ `/issue-run-flow <課題番号> <依頼の文>` を示して止まる。依頼の文には、本 skill の名前・担当させる段・診断と問いで決めた値・書き込みの名指しを入れる（形は同ファイルの「渡す」4）。
+- **SendMessage で渡さない課題**: `.shirokuma/config.yaml`・`.claude/settings.json`・`.claude/settings.local.json`・指示書（`CLAUDE.md`・`AGENTS.md`・`CLAUDE.md` が `@<パス>` で取り込むファイル）のどれかを書く課題（理由: 別のセッションからのメッセージは人の同意に数えられず、書き換えが止められうる）。人が打つ `/issue-run-flow <課題番号> <依頼の文>` を、同ファイルの「渡す」4 の形（既定は、作業セッションを開くところまで含めた 1 行）で示して止まる。依頼の文には、本 skill の名前・担当させる段・診断と問いで決めた値・書き込みの名指しを入れる。
 - **代わりの経路**: 課題を立てられない回（GitHub Project が未設定で `issue create` が通らない・`issue create` が失敗して直せない）に限り、人が `claude -w` で開いて本 skill を打ったセッションのメインが、書く段・commit・PR を行う。PR 本文の BLUF に `代わりの経路: <理由>` の 1 行を残す（理由はこの 2 つの条件のどちらか）。AI が自分でこの経路を選ばない。
 
 ## 手順
@@ -43,7 +43,7 @@ model: opus
    - ④ **rules**（`rules`・`rules-legacy-dir`）: 配布物の規範は CLI に同梱され、導入先に置き場は要らない。
      - 名前の衝突（導入先の規範が配布物と同じ名前）がある間は、その配布物が注入されない。対処は「導入先の規範なら別の名前へ移す（skill `writing-project-rules` を使える）、配布物の古い写しなら消す」。
      - 古い置き場 `.shirokuma/dist/rules/` が残る回（`rules-legacy-dir` が `missing`）は、対処に「手順 5 の `shirokuma-flow rules install` で片付ける」と書き、`shirokuma-flow rules install --check` の `removalPlanned` を一覧で載せる。残っていても注入は変わらない。
-     - config `rules.extraSources` を宣言した導入先では `shirokuma-flow rules lock --check` も打つ。`match` でなければ、対処に「中身を確かめてから `shirokuma-flow rules lock` で記録を書き直し、記録ファイルをコミットする」と書く。
+     - config `rules.extraSources` を宣言した導入先では `shirokuma-flow rules lock --check` も打つ。`state` が `match` でなければ、対処に「中身を確かめてから `shirokuma-flow rules lock` で記録を書き直し、記録ファイルをコミットする」と書く。`collisions` が 1 件以上なら、`state` が `match` でも不足とし、対処に「どちらかの規範の名前を変える」と重なった名前を書く（`origins` の先頭だけが注入され、残りは効いていない）。
    - ⑤ **SAST**（`sast`）: 未導入なら skill `setting-up-sast` へ誘導する。`ok` が示すのは semgrep が在ることだけで、ESLint の層は `setting-up-sast` の診断で見る。
    - ⑥ **pages**（`pages`・確認用 HTML の公開先）: `pages.baseUrl` と `.gitmodules` の `.shirokuma/pages` が揃えば充足。欠ければ節 E を手順 3 の Issue に含める。`warnings` に出る親リポ直下の `pages` / `*-pages` は不足に数えない（フレームワークの規約のことがある。直下に `.git` があれば誤ったクローン）。
    - ⑦ **mainline ブランチ**（`mainline`）: `{mainline}` は config `project.defaultBranch`。① が未確定なら `unknown` で、対処でも名前を埋めない。
@@ -109,6 +109,10 @@ model: opus
 
 1. `shirokuma-flow update` を実行する。CLI・プラグイン・同梱規範がまとめて新しくなる。人の確認は挟まない。
    - `gh` 経由で取得する構成で失敗したら、`gh auth status` で有効なアカウントを見るところで止めて人へ返す（権限不足は別のエラー文で出ることがある）。`gh auth switch` は AI が打たず、手順として案内もしない（理由: このプロジェクトの外の作業にも効く。解消の手段は人が選ぶ）。
+   - `plugins` 段の項目の `reason` に次の値が出たら（`project` か `local` の範囲で入れた項目だけに出る）、値で分ける。
+     - `project-record-not-updated`: Claude Code が同じリポの作業ツリーなどの記録だけを上げ、このプロジェクトのプラグインは古いまま。`plugins.fix_commands` の行を人に見せ、順に打ってもらう（AI は打たない。理由: 利用者のプラグインの導入状態を書き換える）。欄が無ければ `detail` を見せる。作業セッションの作業ツリーの記録が増えるたびに起きうるので、繰り返すなら `user` の範囲だけで入れ直すかを人に決めてもらう。
+     - `project-record-unverified`: 上がったかを確かめられていない。`detail` を人に見せ、`claude plugin list --json` の `version` と `projectPath` で確かめる。
+     - `no-record-for-this-project`: このプロジェクトには、その範囲で入っていないので更新していない。同じプラグインの別の範囲の項目が `items` で `done` なら対処不要。無ければ、入れたプロジェクトの中で打つ。
 2. 出力の `rules` 段を読む（どれも `update` は止まらない）。
    - `removed` / `legacy_dist_dir`: 古い置き場から片付けたもの。一覧を人に見せる。`partial` なら CLI が消さなかったものが残っている。残すか消すかは人が決める。
    - `collisions`: 導入先の規範に同梱規範と同じ名前がある。CLI は消さない。導入先の規範なら別の名前で置き直す（移し損ねた回は、追跡していれば `git restore <パス>` で移す前の版に戻せる）。配布物の古い写しなら消す。それまでは同じ名前の配布物が効かない。

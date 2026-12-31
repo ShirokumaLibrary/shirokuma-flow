@@ -16,7 +16,7 @@
    - `--stale` は 1 つ以上・繰り返し可。置き換え前に在って、後に残っていてはならない字句を渡す（値は規範 `trust-boundary` のとおり確かめる）。足すだけの変更で、そういう字句が 1 つも無ければ、こしらえずに通常の経路へ。
    - `no-heavy-signal` 以外は下の「戻し方」へ。
 4. **差分の目視**: PR の差分を全文読み、意図しない変更が無いことを PR 本文に 1 行で残す。コードのファイルを含む回は、`result.languageJudged` のファイルと `result.languageJudge` の判定も同じ行に書く。
-5. **文書のレビュー**（`result.docReviewRequired` が `true` の回だけ）: `review-worker` へ 1 本委任する（判定基準は skill `review-flow` の `reference/criteria/docs.md`。PR 番号と head sha をブリーフに書く）。返った判定行の値で `shirokuma-flow pr record-verdict <PR#> --lane doc-review --head '<head sha>' --judged <値>` を打つ。`NEEDS_REVISION` なら直して push し、新しい head でもう一度回す。
+5. **文書のレビュー**（`result.docReviewRequired` が `true` の回だけ）: `review-worker` へ 1 本委任する（判定基準は skill `review-flow` の `reference/criteria/docs.md`。PR 番号・PR の base・head sha をブリーフに書く。base が欠けると `入力不足: base` が返る）。`入力不足: rules-base` が返った回は、`git fetch origin` の後に 1 回だけ委任し直し、なお返れば記録を打たずに止まって理由を依頼元へ返す。返った判定行の値で `shirokuma-flow pr record-verdict <PR#> --lane doc-review --head '<head sha>' --judged <値>` を打つ。`NEEDS_REVISION` なら直して push し、新しい head でもう一度回す。
 6. **判定記録**: `shirokuma-flow pr record-verdict <PR#> --lane short-path --head '<head sha>' --base 'origin/<PR の base>' --worktree '<作業ツリー>' --stale '<旧い字句>'` を打つ。書けない回は理由が返る。`base-mismatch` は出力が示す sha を渡して、`base-unverifiable` は PR の base を fetch して打ち直し、それ以外は「戻し方」へ。
 7. 書けたら R1 の 3 本と判定器を省き、`review-flow` の段 3 以降をそのまま通す（merge の授権・動作確認・未解決スレッドの確かめは変わらない）。
 

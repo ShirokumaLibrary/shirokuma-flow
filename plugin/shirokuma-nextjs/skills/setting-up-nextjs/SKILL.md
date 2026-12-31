@@ -30,7 +30,7 @@ model: opus
 
 - **管理セッションのメイン**: 診断・人への問い・報告・`issue create`・状態遷移。診断で読む量が多い回は、課題を立てて診断から作業セッションで回してよい。
 - **作業セッションのメイン**: ファイルを作る・書き換える・コマンドを流す段と、commit・PR（skill `committing-and-opening-pr`）。本 SKILL.md の該当の段と reference を手順書として読む。人に問わず、問いが要れば止まって依頼元へ返す。
-- **渡し方**: 管理セッションが skill `implement-flow` を起動し、その手順で作業セッションを開いて渡す。依頼には、本 skill の名前・担当させる段・要る GitHub への書き込み（リポジトリ設定・コメント）の名指しを書く。
+- **渡し方**: 管理セッションが skill `implement-flow` を起動し、その手順で作業セッションを開いて渡す。依頼には、本 skill の名前・担当させる段・要る GitHub への書き込み（リポジトリ設定・コメント）の名指しを書く。`AGENTS.md` か `CLAUDE.md` を作る・残す課題（雛形の作成で `create-next-app` が生成する回を含む）は SendMessage で渡さず、同 skill の `reference/docs/issue-run.md`「渡す」4 の「人の同意が要る書き換え」のとおり、人が打つ形で渡す。
 - **代わりの経路**: 課題を立てられない回（GitHub Project が未設定で `issue create` が通らない・`issue create` が失敗して直せない）に限り、人が `claude -w` で開いて本 skill を打ったセッションのメインが、書く段・commit・PR を行う。PR 本文の冒頭の要約（BLUF）に `代わりの経路: <理由>` の 1 行を残す（理由はこの 2 つの条件のどちらか）。AI が自分でこの経路を選ばない。
 
 ## 手順

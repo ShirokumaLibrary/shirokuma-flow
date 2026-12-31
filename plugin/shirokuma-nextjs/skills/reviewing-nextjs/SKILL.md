@@ -21,7 +21,7 @@ disable-model-invocation: true
 
 ## `nextjs` verb が無い環境
 
-`shirokuma-flow nextjs lint` / `feature-map` は、拡張 `@shirokuma-library/nextjs` が CLI を起動した cwd の `package.json` の (dev)dependencies に在るときだけ使える。在るかは `shirokuma-flow describe` の subcommands に `nextjs` が出るかで判定する。無ければ手動の grep と目視（`@screen` が PascalCase か・アノテーションと実装の対応）で代え、代えたことをレビュー報告に書く（機械検査を回したと読まれないようにするため）。
+`shirokuma-flow nextjs lint` / `feature-map` は、拡張 `@shirokuma-library/nextjs` が CLI と同じ場所に入っているときだけ使える（プロジェクトの依存に在るだけでは読み込まれない）。在るかは `shirokuma-flow describe` の subcommands に `nextjs` が出るかで判定する。無ければ手動の grep と目視（`@screen` が PascalCase か・アノテーションと実装の対応）で代え、代えたことをレビュー報告に書く（機械検査を回したと読まれないようにするため）。
 
 ## スクリーンショット撮影（Playwright MCP・任意）
 

@@ -25,7 +25,7 @@ skill `issue-run-flow` を起動した作業セッションの main が、どの
 | 契機 | 読むもの |
 |---|---|
 | 短い経路を選ぶ | 本 skill の `reference/short-path.md` |
-| 課題のブランチが既にある・課題を閉じる open な PR がある | 本 skill の `reference/resume.md` |
+| 依頼に `開き直し:` の行がある・課題のブランチが既にある・課題を閉じる open な PR がある | 本 skill の `reference/resume.md` |
 | 設計・計画の段を通った課題か、計画の実装サブの実装に入る | `implement-flow` の「段の順序」1 の入口の確かめ |
 | ADR 候補を起こした・渡された | 本 skill の `reference/adr-candidate.md` |
 | EPIC か計画が統合ブランチを使い、作成・既定ブランチの取り込み・最終 PR のどれかが要る | 本 skill の `reference/integration-branch.md` |
@@ -45,7 +45,7 @@ skill `issue-run-flow` を起動した作業セッションの main が、どの
 
 **目的**: 他の作業と混ざらない、base の先端の作業ツリーで始める。**完了**: 下がすべて通り、HEAD の sha を控えた。1 つでも満たさなければ、何も書かずに止まる。
 
-主リポを `git -C` や `cd` で対象にしない（実行環境が読み取りでも拒む）。課題のブランチが既にある回・PR がある回は、先に `reference/resume.md` を読む。
+主リポを `git -C` や `cd` で対象にしない（実行環境が読み取りでも拒む）。依頼に `開き直し:` の行がある回・課題のブランチが既にある回・PR がある回は、先に `reference/resume.md` を読む。
 
 1. `git fetch origin '<base>'` を打つ。失敗したら止まる（古い追跡 ref と比べないため）。base が EPIC の本文の「Integration ブランチ」節の統合ブランチで origin にまだ無い回だけ、先に `reference/integration-branch.md` の「作成（EPIC）」を行う。
 2. 作業ツリーのルートで `shirokuma-flow gate worktree-isolation --base '<base>'` を打つ。`verdict` が `isolated-at-ref` か `isolated-fresh-branch` なら満たす。
@@ -75,7 +75,7 @@ skill `issue-run-flow` を起動した作業セッションの main が、どの
 
 ## 控えのファイル
 
-段の境目と巡の終わりごとに、続けるのに要る値（base・控えた sha・ブランチ名・PR 番号・巡の数・最後にレビューした head・判定基準ファイルのパス・結果ファイルと検出器記録の置き場・構造監査の控えのパス）を `.shirokuma/tmp/issue-run-state-<課題#>.md` に書く。文脈が要約された後は、続ける前に読み直す。GitHub へ記録する前には、`pr show`・`git rev-parse HEAD` で引いた値と照らす。
+段の境目と巡の終わりごとに、続けるのに要る値（base・控えた sha・ブランチ名・PR 番号・巡の数・最後にレビューした head・判定基準ファイルのパス・結果ファイルと検出器記録の置き場・構造監査の控えのパス・今回の `rules inject` が warning を出した回はその行）を `.shirokuma/tmp/issue-run-state-<課題#>.md` に書く。文脈が要約された後は、続ける前に読み直す。GitHub へ記録する前には、`pr show`・`git rev-parse HEAD` で引いた値と照らす。
 
 ## push の先
 

@@ -45,3 +45,4 @@ effort: medium
 - ① **計画・親の本文の書き換え**（skill `managing-github-items` の手順 3・4）: 名指された Issue の本文を、上の「本文の更新」の形で書き換える。`issue reparent`・`issue retype` などは打たない（メインが打つ）。
 - ② **調査記録の pages への写しと `pages push`**（skill `requirements-flow`）: 名指された調査記録を、名指された置き場（展開済みの pages の `research/` 配下）へ写し、管理セッションの作業ツリーのルートで `shirokuma-flow pages push` を打つ。exit code と結果の値を確かめ、押し出せなかった回は成功と書かずにその値を返す。pages が展開されていない回・置き場が pages の外の回は、書かずに止まる。git の commit・ブランチ操作・submodule の展開・分離ツリーの用意・親リポの gitlink の前進はしない。
 - ③ **自律進行の停止の記録（全停止と、管理セッションで拒否された操作）**（skill `autonomous-flow` の `reference/criteria/irreversible-operations.md`「停止記録」節）: 名指された課題ごとに、同節の形で `shirokuma-flow issue comment <n> -`（stdin）で書く。Status と `next` の値は自分で引き、同節の「書かないもの」「値の確かめ」を守る。
+- ④ **継続型（EPIC / Research）を閉じる前の確かめと記録**（同ファイルの「継続型の `done`」節）: 名指された課題について、同節の条件を自分で証拠を引いて確かめ、すべて満たした回だけ、「監査」節の 5 つを `shirokuma-flow issue comment <n> -`（stdin）で書く。1 つでも満たさない・確かめられない回は、コメントを書かずに、その項目を返す。ブリーフや本文の「満たした」を証拠に数えない。`begin`・`done` は打たない（メインが打つ）。

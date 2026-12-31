@@ -34,6 +34,7 @@
 | base 側の config が準備コマンド（`quality.isolatedPrepareCommand`）を宣言している（`isolated-tree run` が `エントリ未宣言: quality.isolatedPrepareCommand` を返さない） | `準備コマンド未宣言` |
 | 準備コマンドが隔離ツリーで成功する | `準備に失敗` |
 | 順番に回す検査の待ちで止まらない（`isolated-tree run` の出力の `waitTimedOut` が `true` でない） | `準備が待ちで止まった` |
+| head sha が origin のどれかのブランチから辿れる（`isolated-tree add` が `error(commit が origin のブランチに無い)` を返さない。fork の PR の head は、書き込み権限を持つ人がその sha の中身を確かめて同じ sha を origin のブランチへ push するまで辿れない。自分で push して通さない） | `commit が origin のブランチに無い` |
 | 隔離ツリーの置き場所が値域を満たす（下記） | `置き場所が値域外` |
 | 変異を隔離ツリーへ `Edit` で当てられる（5 節。欠けた回は `変異実走=` にだけ書く） | `変異を適用できない` |
 
@@ -62,7 +63,7 @@
 
 隔離ツリーの git 操作は `shirokuma-flow isolated-tree <sub> --input <JSON の絶対パス>` だけで行う（JSON・記録・スナップショットは作業用ディレクトリか `mktemp -d` の出力の配下に置く。外から来た値をコマンド行へ載せない）。verb が exit 1 の回は実走しない（stderr の `error(<理由>)` を所見に写す）。
 
-1. `isolated-tree add`（`{"repo":<リポルート>,"sha":<head sha>,"record":<絶対パス>,"tree"?}`）で head sha の隔離ツリーを作る。`tree` は 2 節の「置き場所」のとおり。verb が置き場所を拒んだ回は `置き場所が値域外` で見送る。
+1. `isolated-tree add`（`{"repo":<リポルート>,"sha":<head sha>,"record":<絶対パス>,"tree"?}`）で head sha の隔離ツリーを作る。`tree` は 2 節の「置き場所」のとおり。verb が置き場所を拒んだ回は `置き場所が値域外`、`error(commit が origin のブランチに無い)` の回は同名の理由で見送る。
 2. `isolated-tree snapshot`（`{"repo":<リポルート>,"save":<絶対パス>}`）で、共有 `.git` の config の sha256・hooks の一覧（mtime まで）・refs・worktree 登録（`core.hooksPath` があればその先も）と作業ツリーの status を記録する。`add` の後・準備コマンドの前に打つ（`add` の前に打つと、`add` が足した worktree 登録が毎回食い違いとして出る）。
 3. 準備コマンドを隔離ツリーで 1 回実行する（`isolated-tree run` の `stage:"prepare"`）。コマンドは verb が `add` の時点に base 側の config の `quality.isolatedPrepareCommand` から読んで記録に固定した値で、ブリーフの値も隔離ツリー側の config も使わない。`エントリ未宣言: quality.isolatedPrepareCommand` が返ったら `準備コマンド未宣言`、exit 0 以外なら `準備に失敗` で実走しない。「`lockWaitSeconds` ＋ `timeoutSeconds`」は実行環境の Bash の時間の上限より短くする。出力の `waitTimedOut` が `true`（config `quality.exclusiveVerify` の順番待ちで打ち切り）なら準備を回していないので、`準備が待ちで止まった` で実走しない。
 4. テストを隔離ツリーの中で実行する。対象パッケージとコマンドの特定は worker 定義の責務 2 の手順をそのまま隔離ツリーに当てる。

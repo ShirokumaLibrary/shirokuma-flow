@@ -24,7 +24,7 @@
 - `changing-config`・`setting-up-project`・`setting-up-sast`: 依頼元の依頼の文が、その skill と段を名指す回だけ
 - `writing-project-rules`: 課題が同 skill の段を名指す回だけ（人がこの画面で直接述べた依頼があるかは、同 skill の手順 1 で判断する）。それ以外で、承認済みの課題の実装でもないのに差分が `.shirokuma/rules/**` に触れる回は、書かずに止まる
 
-config・`CLAUDE.md`・権限の設定ファイルを書く段と `writing-project-rules` の段は、依頼が管理セッションからの SendMessage で届いた回は、書く手前で止まる（skill `issue-run-flow` の「問い合わせと止まる理由の返し先」）。
+config・指示書（`CLAUDE.md`・`AGENTS.md` など。範囲は [issue-run.md](issue-run.md) の「渡す」4）・権限の設定ファイルを書く段と `writing-project-rules` の段は、依頼が管理セッションからの SendMessage で届いた回は、書く手前で止まる（skill `issue-run-flow` の「問い合わせと止まる理由の返し先」）。
 
 ## 実装の範囲
 
