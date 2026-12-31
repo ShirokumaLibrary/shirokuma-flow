@@ -59,7 +59,7 @@ ADR にするかは [reference/criteria/adr-triage.md](reference/criteria/adr-tr
 1. `shirokuma-flow submit <候補#>` を打つ。確定の処理は `Review` からの `approve` でだけ走る（`Backlog` から `approve` すると、確定せずに `ToDo` へ進む）。
 2. **確定の直前チェック**: 候補 Issue の title と本文の決定内容が整合しているかの判断は `review-worker` へ委任する（起草した本人の照合にしない・[[orchestration-discipline]] C16）。ブリーフには、判定基準のファイルは無く、見るのは title と本文の整合と、下の突き合わせの項の有無だけであることと、判定行の形（`**レビュー結果:** PASS` か `**レビュー結果:** NEEDS_REVISION`）を書く。worker は判定と不整合の箇所を候補 Issue へのコメント（`shirokuma-flow issue comment <候補#> -`）として自分で記録し、判定行の値とコメントの所在だけを返す。あわせて「着地の見込み」節に既存の正本との突き合わせの項（該当なしを含む）があるかも同じ委任で確かめさせ、有無を同じ記録と返事に含めさせる（中身の照合はこの段ではしない）。判定行が無い・値域外・不整合・突き合わせの項が無い回は確定せず、起草した書き手に title / 本文を直させ、もう一度委任する。
 3. **確定する**: 打つ前に、停止境界（`autonomous-flow` の `reference/criteria/irreversible-operations.md`）§1 の内容検査を必ず行う（授権があっても省かない）。形は候補本文の宣言欄で決まり、打ち手は `shirokuma-flow next <候補#>` の `runBy` に従う。
-   - 「緩めない」側の候補は `shirokuma-flow approve <候補#>` で確定する（既定で AI が打つ）。これが ADR 正本ファイルの書き出し・索引の再生成・確定コメントまで行う。素の `adr publish <候補#>` の直打ちは既定で人専有で、`next` がその要素を `runBy:"ai"` で返した回だけ AI も打てる。
+   - 「緩めない」側の候補は、既定で AI が確定する。`next` の確定の要素の `verb` と `args` をそのまま使う（`approve <候補#>` か素の `adr publish <候補#>`）。どちらも ADR 正本ファイルの書き出し・索引の再生成・確定コメントまで行う。`runBy:"human"` なら打たずに人へ渡す。
    - 「緩める」側の候補は `shirokuma-flow adr publish <候補#> --accept-boundary-loosening` だけで確定する。`next` の要素の `args` をそのまま使い、`runBy:"human"` なら打たずに人へ渡す。素の `approve` / 素の `adr publish` は人が打っても CLI が拒否する。
    - 人が確定する回・`adr publish` を AI が打ってよい授権の条件・確定先を別の作業ツリーにする `--worktree` の付け方は、[[status-policy]] の `approve` 条項と [[permission-boundary]]「verb 名では見分けられない副作用」節に従う。
    - 宣言に不備（欠落・値域外・複数）がある回は、規範 `next-routing-contract` の宣言欄の例外のとおり直し（AI が書けるのは緩める側の値だけ）、`next` を引き直す。通せない回・迷う回は止めて人に確認し、`--force` で通さない。

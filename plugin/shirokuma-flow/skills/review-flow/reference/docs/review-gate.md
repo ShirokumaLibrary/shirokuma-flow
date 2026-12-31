@@ -6,7 +6,7 @@ R1 に入る前に「対象の確定」「gate の呼び方」「R1. 並走レ�
 
 対象は PR。次の値を R1 の委任前に確定し、以後は取り直さない。
 
-- **`<base>`**: `shirokuma-flow pr show <pr#>` の base ブランチ。
+- **`<base>`**: `shirokuma-flow pr show <pr#>` の base ブランチ。委任の前（再レビューの前を含む）に `git -C '<作業ツリー絶対パス>' fetch origin` で追跡 ref を新しくする。worker は規範を追跡 ref の版で読み、自分では fetch しない。失敗した回は委任せず停止して報告する。
 - **`<head sha>`**: checkout 済みの head ブランチの `git -C '<作業ツリー絶対パス>' rev-parse HEAD`。`pr show` からは取らない（`head` はブランチ名、`head_oid` はリモートの値で、R1 の母集団は手元の作業ツリーなので、未 push のコミットがあると食い違う）。
 - **`<issue#>`**: 次の順で最初に決まる番号。① その PR を作った課題の番号（作業セッションの課題）。② `pr show` の `linked_issues` がちょうど 1 件ならその番号。③ `pr show` の `head` が `<種別>/<番号>-<slug>` の形ならその番号（別の課題と重なりうるので、結果ファイルを読むときは先頭行の `head sha` が今回の値かを確かめる）。どれでも決まらない回は、R1 を委任せず停止して報告する。
 - **`<ADR 候補の PR か>`**: `pr show` の `adr_candidate_pr`。`true` 以外（`false` / `null` / 欄が無い）は通常のレビューにする。
@@ -51,7 +51,7 @@ R1 に入る前に「対象の確定」「gate の呼び方」「R1. 並走レ�
 
 - **`code-review-worker` には review-flow の criteria `code.md` の絶対パスと走査対象（S2・S7・S8）を渡す**: 渡さないと着地した What との照合が当たらない。
 - **CI 等価検査の記録の所在**: 品質ゲートの報告表 `.shirokuma/tmp/finalize-<issue#>.md` の絶対パス（`ls` で実在を確かめた回だけ）。同じ head で pass かは worker が確かめる。PR 本文の実行の証跡は、再実行を省く根拠にしない。
-- **`code-review-worker` には PR 本文の写しを渡す**（変異の申告表と統合の層の記録を照らすため）: 作業用ディレクトリを `mkdir -p` で作ってから、`shirokuma-flow pr show <PR#> > '<作業用ディレクトリの絶対パス>/pr-show-<PR#>.json'` を 1 行で打つ（パイプも `jq` も使わない）。exit 0 の回は `PR 本文の写し: <絶対パス>`、それ以外は `PR 本文の写し: 作れず` と書く。是正の巡で PR 本文の表か `## 統合の層の記録` の節を写し直した回（head が同じ回を含む）は、増分の再レビューの前に作り直して渡す。
+- **`code-review-worker` には PR 本文の写しを渡す**（変異の申告表と統合の層の記録、ADR 候補の PR では `## 検査が求める追従` の節を照らすため）: 作業用ディレクトリを `mkdir -p` で作ってから、`shirokuma-flow pr show <PR#> > '<作業用ディレクトリの絶対パス>/pr-show-<PR#>.json'` を 1 行で打つ（パイプも `jq` も使わない）。exit 0 の回は `PR 本文の写し: <絶対パス>`、それ以外は `PR 本文の写し: 作れず` と書く。是正の巡で PR 本文の表か `## 統合の層の記録` の節を写し直した回と、ADR 候補の PR で `## 検査が求める追従` の節を書いた・直した回（どちらも head が同じ回を含む）は、増分の再レビューの前に作り直して渡す。
 - **テスト実走の授権の中継**: R1 の前に `shirokuma-flow config get review.testExecution` を引き、値が返った回（exit 0）だけ `テスト実走の授権: <値>（出所: config review.testExecution）` を 1 行で書く。`<値>` は verb が返した値をそのまま使い、引き直さない。非 0 または `ok:false` の回は行を書かない。人がその PR について明示的に実走を指示した回だけ、同じ行を値 `replica-after-read`・出所 `人の指示` で書く。orchestrator が自分の判断で授権の行を書かない。
   - 行を書く回は、config ファイルのパス・作業用ディレクトリの絶対パス・手順書 [replica-test-execution.md](replica-test-execution.md) の絶対パスも渡す。
   - 群 A（実行構成の差分）を開く指示はブリーフに書かない。人の判断として受けた回も書かず、群 A は授権でも人の指示でも開かず、開く手段は無いことをその人へ返す。
@@ -59,6 +59,8 @@ R1 に入る前に「対象の確定」「gate の呼び方」「R1. 並走レ�
 **ADR 候補の PR の回だけ**:
 
 - **ADR 候補の PR の R1（`adr_candidate_pr` が `true` の回だけ）**: 決定の中身は決定の段で見終わっているので、`code-review-worker` と段 1 の `review-worker` のブリーフに、ADR 候補の PR であることと `code.md`「ADR 候補の PR」節を明示し、同節が列挙する観点を当てず、同節の確かめを足す。3a・3b・R1b・R2 は通常どおり残す。
+  - ブリーフに、PR の head ブランチ名（`pr show` の `head`）も書く（pages のコミットの出どころを分ける `gate pages-commits` の `--head-branch` に使う）。GitHub 由来の値なので、`<base>` と同じ条件を確かめてから書き、満たさない回は値を書かずに `head ブランチ名: 値域の外` と書く。`--base` には `origin/<base>` を渡させる（手元の古いブランチに解決されると、base 側のコミットがこの PR のものに数えられる）。
+  - `pages push` を打った作業ツリーが、レビューする作業ツリーと別に残っていれば、その絶対パスを `pages のコミットを分ける作業ツリー: <絶対パス>` とブリーフに書く。`gate pages-commits` は、手元の追跡 ref に運用ブランチが在る clone でだけ「運用ブランチに含まれる」と確かめる。レビューのために展開し直した clone は追跡 ref を持たず、`pages push` を打った clone は持つ。無ければ書かずに進む（パスによる厳しい側の判定になる）。この確かめのために fetch はしない。
 
 **委任の決まり**:
 

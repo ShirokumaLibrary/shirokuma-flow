@@ -41,9 +41,11 @@ set -euo pipefail
 # variables, and shells launched under another name (busybox -c '...'), are not.
 # This hook is also fail-open by design at these MARKED points: (1) it exits 0 when the
 # CLI is absent (below), (2) it exits 0 when the CLI itself exits non-zero (below),
-# (3) the CLI allows when its own evaluation throws, and (4) the CLI's built-in
-# session-URL check could not read something it needed (for example a message file) and
-# continued without that part of the check. Branches (3) and (4) live in the CLI's
+# (3) the CLI allows when its own evaluation throws before a rule has matched (after a
+# match it denies), (4) the CLI's built-in session-URL check could not read something it
+# needed (for example a message file) and continued without that part of the check, and
+# (5) the CLI could not start watching the time limit and continued without it (see "Time
+# limit" below). Branches (3), (4) and (5) live in the CLI's
 # `hooks evaluate`, not in this file, so this script never sees them and cannot record
 # them. The direction stays fail-open on purpose (a second-line layer must not stop every
 # Bash call on a checkout without the CLI). The marked branches announce themselves on
@@ -69,6 +71,14 @@ set -euo pipefail
 # wrapper does not verify the binary -- no install-root resolution, no checksum, no
 # --version probe -- so "grep the marker" only covers the marked branches named above.
 #
+# Time limit: Claude Code runs the command when this hook does not finish within the
+# `timeout` in hooks.json, even if a deny was already printed. The CLI therefore watches
+# the limit itself: shortly before it, the CLI prints a deny (unless it already printed
+# one) and ends its own process with SIGALRM, which the shell sees as exit code 142. That
+# exit is read as "denied", so it prints no marker. Two cases are not covered: time spent
+# before the CLI starts watching (starting the shell and node), and a CLI that could not
+# write the whole deny to stdout (it exits the same way, but the command is not stopped).
+#
 # Input: JSON on stdin (Claude Code hook format)
 # Output: JSON with permissionDecision (deny) or exit 0 (allow)
 
@@ -79,12 +89,15 @@ if ! SHIROKUMA_CLI="$(command -v shirokuma-flow)"; then
 fi
 
 # Pipe stdin to CLI for evaluation
-# CLI outputs deny JSON on match, nothing on allow, and always exits 0
+# CLI outputs deny JSON on match, nothing on allow, and exits 0 (142 when it stopped itself
+# at the time limit, with the deny JSON already on stdout)
 # SHIROKUMA_HOOK_ORIGIN=pretooluse marks the block record as coming from this PreToolUse path
 # (record field `origin: "hook"`). Default without it is "manual": tests and hand-typed
 # `hooks evaluate` runs are NOT counted as production. A CLI older than this script ignores the
 # variable and evaluates as usual; only the record's `origin` field falls back to "manual".
-if ! SHIROKUMA_HOOK_ORIGIN=pretooluse "$SHIROKUMA_CLI" hooks evaluate; then
+CLI_STATUS=0
+SHIROKUMA_HOOK_ORIGIN=pretooluse "$SHIROKUMA_CLI" hooks evaluate || CLI_STATUS=$?
+if [ "$CLI_STATUS" -ne 0 ] && [ "$CLI_STATUS" -ne 142 ]; then
   echo "shirokuma-hooks fail-open: block-destructive-commands: '$SHIROKUMA_CLI hooks evaluate' exited non-zero; the Bash command was allowed WITHOUT a completed evaluation." >&2 || true
   exit 0
 fi

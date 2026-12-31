@@ -14,7 +14,7 @@ model: opus
 
 - EPIC は `IssueType = EPIC`（org に EPIC 型が無い環境では、タイトル接頭辞 `EPIC:` でも導かれる）。親子は sub-issue 関係で成り立つ。
 - EPIC 直下に置ける子の kind は sub（軽い作業）か normal（課題本体）だけ。設計・計画は EPIC の直接の子にせず、課題本体の配下に置く（`課題本体 > 設計 > 計画`）。
-- EPIC は子が全部 Done でも自動では閉じない（人が閉じる）。`cancel` か `duplicate` で閉じた子は「完了」に数えない。
+- EPIC は子が全部 Done でも自動では閉じない（完了条件を確かめて `done` で閉じる。条件は `autonomous-flow` の `reference/criteria/irreversible-operations.md`「継続型の `done`」節）。`cancel` か `duplicate` で閉じた子は「完了」に数えない。
 
 ## 手順
 

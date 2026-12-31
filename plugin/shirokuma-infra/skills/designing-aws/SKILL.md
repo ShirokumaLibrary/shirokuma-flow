@@ -55,9 +55,10 @@ disable-model-invocation: true
 | ドキュメント | 内容 | 読むとき |
 |---|---|---|
 | [reference/patterns/nextjs-deploy.md](reference/patterns/nextjs-deploy.md) | cdk-nextjs の construct の選定・互換契約・移行 | Next.js アプリをデプロイする |
-| [reference/patterns/aws-resource-patterns.md](reference/patterns/aws-resource-patterns.md) | コンピュート・DB・メッセージング・ストレージ・ネットワーク・セキュリティの選定 | リソースを選ぶ |
+| [reference/patterns/aws-resource-patterns.md](reference/patterns/aws-resource-patterns.md) | コンピュート・DB・メッセージング（メール・通知など外への送信を含む）・ストレージ・ネットワーク・セキュリティの選定 | リソースを選ぶ・外への送信を設計する |
 | [reference/patterns/local-to-prod-mapping.md](reference/patterns/local-to-prod-mapping.md) | ローカルと本番の対応表・移行のチェックリスト・コスト概算 | 対応を決める |
 | [reference/patterns/static-asset-delivery.md](reference/patterns/static-asset-delivery.md) | 静的資産の配信経路と配信属性・追試状況の書き方 | CDN から静的資産を配る |
 | [reference/patterns/long-lived-connections.md](reference/patterns/long-lived-connections.md) | 接続の寿命・heartbeat・前段のバッファリング（ALB 経路） | 長時間接続を持つ・LB の後ろに置く |
 | [reference/patterns/env-mapping.md](reference/patterns/env-mapping.md) | 環境変数の名前と、本番での渡し方 | 環境変数・秘密値を設計する |
 | [reference/patterns/account-isolation.md](reference/patterns/account-isolation.md) | アカウント分離の段階 | 本番と検証の境界を決める |
+| [reference/patterns/operational-notifications.md](reference/patterns/operational-notifications.md) | 運用の通知の重大度と本文・AI への指示を貼るときの守り | 運用の通知・アラートを設計する |

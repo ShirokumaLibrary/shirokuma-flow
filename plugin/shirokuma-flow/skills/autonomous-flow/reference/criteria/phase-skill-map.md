@@ -16,7 +16,7 @@
 | `null` | `sub_leaf` | skill 起動しない・`nextActions` に従う。sub は Done / Blocked の回だけ `leaf` になる。空なら何もしない（`done` を打たない） |
 | `null` | `sub_design_needed`（verdict `reclassify`） | skill 起動しない・`nextActions` に従い `issue set-kind <n> normal` で課題（normal）へ切り替えてから `next <n>` を引き直す（EPIC / Research 直下の sub に信頼投稿者の `**設計要否:** NEEDED` がある回。ToDo / In progress のときだけ） |
 | `null` | `*_select_child` | skill 起動しない・次に着手する子を選んで `next <子番号>` |
-| `null` | `*_all_children_done` | skill 起動しない・継続型（epic/research）の全子完了。次課題追加 or 人の判断で `shirokuma-flow done <n>`（COMPLETED close・正常終了）／取りやめは `cancel`（NOT_PLANNED） |
+| `null` | `*_all_children_done` | skill 起動しない・継続型（epic/research）の全子完了。子課題を足すかを決め、足さない回は [irreversible-operations.md](irreversible-operations.md)「継続型の `done`」節の条件を確かめて `shirokuma-flow done <n>`（COMPLETED close・正常終了。打ち手は `next` の `runBy`）。満たさなければ打たずに人へ伝える／取りやめは人の `cancel`（NOT_PLANNED） |
 | `null` | `issue_done`（verdict `done`） | skill 起動しない・課題（kind normal / design / plan）自身が Done（終端）。子の状態や設計要否・計画要否の契約によらず段を返さない。終わっていることを報告する（戻すかは人が決める）。`nextActions` に要素があれば規範 `next-routing-contract` 手順 3 のとおり辿る |
 | `null` | `human_task`（verdict `human_task`） | skill 起動しない・対象は人への依頼。`nextActions` の 1 件に従う（`runBy:"human"` は人に出す。`issue human-task-close` は依頼の操作の効果か用済みの理由を確かめてから打つ） |
 | `null` | `undetermined` | skill 起動しない・`shirokuma-flow status <n>` で状態確認して判断 |
@@ -54,7 +54,7 @@
 | R2 の是正 | 作業セッション | `review-flow` の `reference/docs/review-gate.md`「R1b / R2」 |
 | 判定記録・記録行・状態遷移 | 作業セッション（作業セッションの外の課題選び・merge の後の遷移は管理セッション） | 規範 `orchestration-discipline` C16 ③ |
 | 確認ビューの生成 | `explainer-worker` | 規範 `html-report-criteria` |
-| 計画・親の本文の書き換え・調査記録の写し・自律進行の全停止の記録 | `requirements-worker`（管理セッションが委任） | `managing-github-items`・`requirements-flow`・`autonomous-flow` の `reference/criteria/irreversible-operations.md`「停止記録」 |
+| 計画・親の本文の書き換え・調査記録の写し・自律進行の全停止の記録・継続型を `done` で閉じる前の確かめと記録 | `requirements-worker`（管理セッションが委任） | `managing-github-items`・`requirements-flow`・`autonomous-flow` の `reference/criteria/irreversible-operations.md`「停止記録」「継続型の `done`」 |
 | merge | 管理セッション | 規範 `branch-workflow`「自律境界」 |
 
 担い手や節の名前が所在の側と食い違ったら、所在の側に従う。

@@ -49,6 +49,7 @@
   - 接頭辞は装飾も含めて逐語で、行頭から書く。1 行には値だけを書き、詳細は直下の字下げ行へ書く。
   - **通したレーン**（`lane`）: 標準レーン。短い経路を選んだ回は短い経路の値、通した段を確定できない回は判定不能の値。
   - **変異の申告**（`mutation-claims-record`）: `shirokuma-flow gate mutation-claims --file '<実装サマリーの絶対パス>' --worktree '<作業ツリーの絶対パス>' --base '<base>'` を引く。`ok` は記入済み、`not-applicable` は対象なし、失敗値は不備、`ok: false`・verb 未解決は判定不能、短い経路の回は対象外（verb を引かない）を表す値を書く。失敗値の回は `failures[]` に従って表（`tdd.md` の「テストの変異の申告表」）を直し、1 回だけ引き直す。なお失敗なら要点を字下げ行に書いて先へ進む。是正の巡でも引く。
+    - `no-test-files`（表の行を差分のテストと 1 件も突き合わせていない）の回は、`failures[].reason` が `not-in-diff` の行と、`in-diff-unrecognized` のうちテストでないファイル（製品のコードなど）を指す行だけを直すか消す（行が残らなければ節ごと消す）。ほかの行は CLI が突き合わせられないだけなので、失敗を消すために消さない。そうした行だけが残る回は、不備ではなく判定不能を表す値を書き、理由とファイルを字下げ行に書く。
   - **配布物変更の反映遅延**（`asset-change-delay`）: `shirokuma-flow gate asset-delay --worktree '<作業ツリーの絶対パス>' --base '<base>'` を引き、判定どおりの値を書く（主観で上書きしない）。`bad-base`・`base-unresolved` は判定不能の値にし、`unchanged` と読まない。PR 本文の注記を書くかは、この行だけで決まる。
 - **4d-2. 記録行の検査**: `shirokuma-flow gate summary --file '<実装サマリーの絶対パス>'` を引き、`gate vocab --field record-line-check` の接頭辞で始まる 1 行を残す。
   - `rows[].verdict` が `no-row`・`blank`・`out-of-range` の行は、書き直して 1 回だけ引き直す。なお欠けていれば、その事実を記録行に残して先へ進む。

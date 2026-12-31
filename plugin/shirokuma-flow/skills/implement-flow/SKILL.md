@@ -68,7 +68,7 @@ model: opus
 6. **レビューへ**: PR を作ったら、応答を終える前に、同じ応答の中で `review-flow` を PR 番号を引数に Skill として起動する（作業セッションでは、skill `issue-run-flow` の `reference/procedure.md` の表の「PR のレビュー」の段へ、そのまま続ける。ここで止まると判定記録の無い PR が残る。`submit` は判定に関わらず通るので、PR が `Review` に居ることは PASS を意味しない）。本 skill が解決した確認モードの値を 1 行で中継する。autopilot の明示は引き継がない（merge は不可逆で、起動時の包括委任だけでは打てない。`autonomous-flow` の `reference/criteria/irreversible-operations.md`「マージの安全装置」節）。
 7. **merge の判定**（管理セッション）: 誰が打つかの正本は [[branch-workflow]]「自律境界」。既定は人ゲートで、config に事前授権の記録がある範囲でだけ AI が打ち、射程を読み取れない回は人ゲートへ倒す。手前に動作確認の段が挟まる（`review-flow` 5-1）。
    - **7a. reconcile --fix**: base が mainline の統合 PR が merge された直後に、`shirokuma-flow reconcile <親課題番号> --fix` を必ず打つ。base が `epic/*` のサブ PR の merge では打たない（[[workflow-reconcile]]）。
-8. **クローズ提案**（7a の後だけ）: `shirokuma-flow closure-suggest <統合で閉じた Plan 等の子孫番号>` を打つ。`candidates` が空なら何も言わずに終わる。あれば `whyNotAutoClosed`・残件・`recommendedAction` を要約して人へ閉じるかを提案し、包括委任の下でも自分では `done` / close しない（非完了で閉じた子を持つ親は、差し替えの子を作る余地を人の判断に残すため）。提案を HTML にする回は `explainer-worker` へモード「提案」と明示して委任する。
+8. **クローズ提案**（7a の後だけ）: `shirokuma-flow closure-suggest <統合で閉じた Plan 等の子孫番号>` を打つ。`candidates` が空なら何も言わずに終わる。`whyNotAutoClosed` が `continuous`（EPIC / Research）の候補は、`shirokuma-flow next <番号>` を引いて `autonomous-flow` の `reference/criteria/irreversible-operations.md`「継続型の `done`」節に従う。ほかの候補は `whyNotAutoClosed`・残件・`recommendedAction` を要約して人へ閉じるかを提案し、包括委任の下でも自分では `done` / close しない（非完了で閉じた子を持つ親は、差し替えの子を作る余地を人の判断に残すため）。提案を HTML にする回は `explainer-worker` へモード「提案」と明示して委任する。
 
 ## 確認ビュー（4d-3）
 

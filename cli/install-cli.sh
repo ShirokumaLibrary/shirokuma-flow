@@ -3,8 +3,14 @@
 #
 # SHIROKUMA_CLI_BASE（cli/ を指す URL or ローカルパス）から manifest.json を読み、
 # core CLI（@shirokuma-library/flow）の tarball を取得して wrapper dir に npm install し、
-# ~/.local/bin に bin を symlink する。Next.js 拡張（@shirokuma-library/nextjs）の tarball は
-# 利用者が自分の TS プロジェクトに足す（opt-in）ため、取得先を案内するに留める。
+# ~/.local/bin に bin を symlink する。
+#
+# 拡張（@shirokuma-library/nextjs・@shirokuma-library/typescript）は opt-in で、CLI と同じ wrapper dir に入れる
+# （CLI が読み込むのは、CLI と同じ場所に入っている拡張だけ）。
+#   入れる:   SHIROKUMA_CLI_EXTENSIONS=nextjs,typescript（カンマか空白で区切る）
+#   入れた後: 指定が無くても、既に入っている拡張を CLI と同じ配布の版へ揃える
+# 拡張を入れられなかった回も、CLI の更新は済ませる。指定された拡張を入れられなかった回は、最後に非 0 で終わる。
+# 値域の外の指定と、manifest に無い拡張の指定は、何も入れる前に失敗する。
 #
 # 前提: node + npm + curl（URL の場合）。自前パッケージは tarball 同梱で npm 非経由だが、
 # 第三者依存（commander/yaml）は npm install 時に npm registry から取得する（ネット接続が要る）。
@@ -30,6 +36,17 @@ for d in "${WRAPPER_DIR}" "${BIN_DIR}"; do
   esac
 done
 CORE_PKG="@shirokuma-library/flow"
+
+# 入れられる拡張（短い名前）。
+KNOWN_EXTENSIONS="nextjs typescript"
+REQUESTED_EXTENSIONS=""
+for ext in $(printf '%s' "${SHIROKUMA_CLI_EXTENSIONS:-}" | tr ',' ' '); do
+  case " ${KNOWN_EXTENSIONS} " in
+    *" ${ext} "*) REQUESTED_EXTENSIONS="${REQUESTED_EXTENSIONS} ${ext}" ;;
+    *) echo "SHIROKUMA_CLI_EXTENSIONS の指定が不正（使える値: ${KNOWN_EXTENSIONS}。値は表示しない）" >&2; exit 2 ;;
+  esac
+done
+is_requested() { case " ${REQUESTED_EXTENSIONS} " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 # **絶対パスに正規化する**。`mktemp -d` は `TMPDIR` をそのまま接頭辞にするので、
 # `TMPDIR` が相対なら STAGE も相対になり、`--` で始まる値になりうる（実測: `TMPDIR='--eval=X' mktemp -d`
@@ -160,8 +177,53 @@ assert_tarball_name "${CORE_TARBALL}"
 assert_version_string "${CORE_VERSION}"
 echo "      core: ${CORE_PKG}@${CORE_VERSION} (${CORE_TARBALL})"
 
+# 入れる拡張を決める（指定されたものと、既に入っているもの）。何かを入れる前に済ませる。
+SELECTED_EXTENSIONS=""   # `<短い名前>:<tarball 名>` の空白区切り
+AVAILABLE_EXTENSIONS=""  # manifest に在るが、指定も導入もされていないもの（案内用）
+FAILED_REQUEST=0
+for ext in ${KNOWN_EXTENSIONS}; do
+  EXT_TARBALL="$(node -e '
+    const m = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+    const p = (m.packages||[]).find(x => x.name === process.argv[2]);
+    process.stdout.write(p ? p.tarball : "");
+  ' -- "${STAGE}/manifest.json" "@shirokuma-library/${ext}")"
+  installed=0
+  [ -f "${WRAPPER_DIR}/node_modules/@shirokuma-library/${ext}/package.json" ] && installed=1
+  if [ -z "${EXT_TARBALL}" ]; then
+    if is_requested "${ext}"; then
+      echo "指定された拡張が manifest に無い: @shirokuma-library/${ext}（何も入れていない）" >&2
+      exit 1
+    fi
+    if [ "${installed}" = 1 ]; then
+      echo "警告: 拡張 @shirokuma-library/${ext} が manifest に無く、版を揃えられない（今の版のまま残し、CLI は更新する）" >&2
+    fi
+    continue
+  fi
+  assert_tarball_name "${EXT_TARBALL}"
+  if is_requested "${ext}" || [ "${installed}" = 1 ]; then
+    SELECTED_EXTENSIONS="${SELECTED_EXTENSIONS} ${ext}:${EXT_TARBALL}"
+  else
+    AVAILABLE_EXTENSIONS="${AVAILABLE_EXTENSIONS:+${AVAILABLE_EXTENSIONS},}${ext}"
+  fi
+done
+
+# 拡張を入れられなかったことを知らせる。CLI の更新は止めない。
+extension_failed() { # extension_failed <短い名前> <理由>
+  echo "警告: 拡張 @shirokuma-library/$1 を入れられなかった（$2）。CLI の更新は続ける" >&2
+  if is_requested "$1"; then FAILED_REQUEST=1; fi
+}
+
 echo "==> tarball を取得: ${CORE_TARBALL}"
 fetch "${CORE_TARBALL}" "${STAGE}/${CORE_TARBALL}"
+FETCHED_EXTENSIONS=""
+for item in ${SELECTED_EXTENSIONS}; do
+  echo "==> 拡張の tarball を取得: ${item#*:}"
+  if fetch "${item#*:}" "${STAGE}/${item#*:}"; then
+    FETCHED_EXTENSIONS="${FETCHED_EXTENSIONS} ${item}"
+  else
+    extension_failed "${item%%:*}" "tarball を取得できない"
+  fi
+done
 
 echo "==> wrapper dir に install: ${WRAPPER_DIR}"
 mkdir -p -- "${WRAPPER_DIR}"
@@ -171,7 +233,21 @@ fi
 # 自前パッケージは tarball 同梱・第三者依存のみ npm registry から取得される。
 # `WRAPPER_DIR` は env で上書きできる（`SHIROKUMA_WRAPPER_DIR`）。相対値＋`CDPATH` だと
 # `cd` が別ツリーへ着地し、そこへ npm install してしまう。
-(CDPATH= cd -- "${WRAPPER_DIR}" && npm install --no-audit --no-fund --save "${STAGE}/${CORE_TARBALL}")
+npm_install() { (CDPATH= cd -- "${WRAPPER_DIR}" && npm install --no-audit --no-fund --save "$@"); }
+
+# CLI と拡張は 1 回の npm install にまとめる（途中で失敗して版が食い違わないように）。
+set -- "${STAGE}/${CORE_TARBALL}"
+for item in ${FETCHED_EXTENSIONS}; do set -- "$@" "${STAGE}/${item#*:}"; done
+INSTALLED_EXTENSIONS=""
+if [ "$#" -eq 1 ]; then
+  npm_install "$@"
+elif npm_install "$@"; then
+  for item in ${FETCHED_EXTENSIONS}; do INSTALLED_EXTENSIONS="${INSTALLED_EXTENSIONS} @shirokuma-library/${item%%:*}"; done
+else
+  # 拡張の依存が取れないだけで CLI の更新まで止めない。
+  for item in ${FETCHED_EXTENSIONS}; do extension_failed "${item%%:*}" "npm install が失敗"; done
+  npm_install "${STAGE}/${CORE_TARBALL}"
+fi
 
 echo "==> bin を symlink: ${BIN_DIR}/shirokuma-flow"
 mkdir -p -- "${BIN_DIR}"
@@ -187,37 +263,15 @@ echo "完了: shirokuma-flow を install しました（${CORE_PKG}@${CORE_VERSI
 echo "  - PATH に ${BIN_DIR} を含めてください。"
 echo "  - 確認: shirokuma-flow --help"
 
-# Next.js 拡張は利用者のプロジェクト側で足す（cwd 探索で discover される）。
-NEXTJS_TARBALL="$(node -e '
-  const m = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
-  const p = (m.packages||[]).find(x => x.name === process.argv[2]);
-  process.stdout.write(p ? p.tarball : "");
-' -- "${STAGE}/manifest.json" "@shirokuma-library/nextjs")"
-if [ -n "${NEXTJS_TARBALL}" ]; then
-  assert_tarball_name "${NEXTJS_TARBALL}"
-  echo ""
-  echo "Next.js 拡張（opt-in）: 自分の TS プロジェクトで足すと nextjs サブコマンドが使えます。"
-  if is_gh "${BASE}"; then
-    # private gh は npm が直接取得できないため、取得してからローカル install する手順を示す。
-    echo "  （${NEXTJS_TARBALL} を gh で取得 → 自分のプロジェクトで npm install <取得した tgz>）"
-  else
-    echo "  npm install ${BASE%/}/${NEXTJS_TARBALL}"
-  fi
+if [ -n "${INSTALLED_EXTENSIONS}" ]; then
+  echo "  - 拡張:${INSTALLED_EXTENSIONS}"
 fi
-
-# TypeScript 言語拡張も利用者のプロジェクト側で足す（cwd 探索で discover）。
-TS_TARBALL="$(node -e '
-  const m = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
-  const p = (m.packages||[]).find(x => x.name === process.argv[2]);
-  process.stdout.write(p ? p.tarball : "");
-' -- "${STAGE}/manifest.json" "@shirokuma-library/typescript")"
-if [ -n "${TS_TARBALL}" ]; then
-  assert_tarball_name "${TS_TARBALL}"
+if [ -n "${AVAILABLE_EXTENSIONS}" ]; then
   echo ""
-  echo "TypeScript 拡張（opt-in）: 自分の TS プロジェクトで足すと typescript（lint・doc-gen）サブコマンドが使えます。"
-  if is_gh "${BASE}"; then
-    echo "  （${TS_TARBALL} を gh で取得 → 自分のプロジェクトで npm install <取得した tgz>）"
-  else
-    echo "  npm install ${BASE%/}/${TS_TARBALL}"
-  fi
+  echo "拡張（opt-in）: CLI と同じ場所に入れると、そのサブコマンドがどのプロジェクトでも使えます（要るものだけを指定）。"
+  echo "  SHIROKUMA_CLI_EXTENSIONS=${AVAILABLE_EXTENSIONS} shirokuma-flow update"
+fi
+if [ "${FAILED_REQUEST}" = 1 ]; then
+  echo "CLI は更新したが、SHIROKUMA_CLI_EXTENSIONS で指定された拡張を入れられなかった（上の警告を参照）。CLI の移行の手順は shirokuma-flow migrate --check で見る" >&2
+  exit 1
 fi

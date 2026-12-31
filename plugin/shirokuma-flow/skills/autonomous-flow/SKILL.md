@@ -28,14 +28,14 @@ model: opus
 
 - 包括委任は、人が与えた常設の事前授権である。起動のたびに人へ opt-in を求めない。承認の主体は人なので、自動で通した承認は監査記録に残す。
 - 状態は必ず `shirokuma-flow` の verb で動かす（状態機械を迂回しない）。
-- 次の操作は、[irreversible-operations.md](reference/criteria/irreversible-operations.md)「条件付き自動実行」の条件を対象 1 件ずつ通したものだけを打つ: `IssueType=ADR` の候補の `approve`・`duplicate`・`fulfill`・計画 Backlog 中のサブ起案の `issue create --force`。条件が 1 つでも欠ける・判定に迷うなら、止めて人に確認する。
+- 次の操作は、[irreversible-operations.md](reference/criteria/irreversible-operations.md)「条件付き自動実行」の条件を対象 1 件ずつ通したものだけを打つ: `IssueType=ADR` の候補の `approve`・`duplicate`・`fulfill`・継続型（EPIC / Research）の `done`・計画 Backlog 中のサブ起案の `issue create --force`。条件が 1 つでも欠ける・判定に迷うなら、止めて人に確認する。
 - `merge` を自律で行えるかは [[branch-workflow]]「自律境界」で判定する。授権で merge した回は、同節のとおり `authority` を応答へ記録する。
-- 祖先の close は自動化しない（下の「クローズ提案」まで）。
+- 継続型でない祖先の close は自動化しない（下の「クローズ提案」まで）。継続型は、上の基準の「継続型の `done`」節の条件をすべて確かめた回だけ閉じる。
 - **「autopilot 配下」**は、本 skill がこの事前授権の下で進めている進行を指す。sub-skill を起動するときは、委任ブリーフでそれを明示する。明示の無い sub-skill は、autopilot 配下でないものとして扱う（包括委任の枝を使わない）。
 
 ## 確認モード（guided・既定は自律）
 
-既定は自律で、確認ゲート（トリアージ / 設計 / 計画の `approve`・差し戻しの上限到達・merge の前のレビュー結果の確認）も自分で打って進める（打ち手は `next` の `runBy` に従う）。語の定義・解決の主体・受け手の既定は [[confirmation-style]]「確認モードの解決と中継」が正本。
+既定は自律で、確認ゲート（トリアージ / 設計 / 計画の `approve`・差し戻しの上限到達・merge の前のレビュー結果の確認・継続型を閉じる前）も自分で打って進める（打ち手は `next` の `runBy` に従う）。語の定義・解決の主体・受け手の既定は [[confirmation-style]]「確認モードの解決と中継」が正本。
 
 - 人が回の起点で「確認しながら進めて」「学習モードで」などを指示した回だけ `guided` になる。
 - sub-skill / worker への委任ブリーフには、自律の回も解決値（`確認モード: 自律` / `確認モード: guided`）を書く。
@@ -90,7 +90,7 @@ requirements-flow / review-flow は `next` からは起動しない。phase-skil
 ## merge 後の後始末
 
 - **統合 PR が mainline に取り込まれた直後**（base が config `project.defaultBranch`〔未設定なら `main`〕と一致する回）は、`shirokuma-flow reconcile <親課題番号> --fix` を必ず打つ。サブ Issue の PR（base が `epic/*`）の merge では打たない（[[workflow-reconcile]]）。
-- **クローズ提案**（同じ時点だけ）: `shirokuma-flow closure-suggest <統合で閉じた Plan 等の子孫番号>` を打つ。`candidates` が空なら何も出さずに終える。候補があれば、`whyNotAutoClosed`・残件の要約・`recommendedAction` を Markdown で人へ示し、閉じるかの判断を仰ぐ。包括委任の回も、AI は `done` / `close` を打たない（`done` と `cancel` のどちらで閉じるかも人が決める）。
+- **クローズ提案**（同じ時点だけ）: `shirokuma-flow closure-suggest <統合で閉じた Plan 等の子孫番号>` を打つ。`candidates` が空なら何も出さずに終える。`whyNotAutoClosed` が `continuous` の候補は、`shirokuma-flow next <番号>` を引いて [irreversible-operations.md](reference/criteria/irreversible-operations.md)「継続型の `done`」節に従う。ほかの候補は、`whyNotAutoClosed`・残件の要約・`recommendedAction` を Markdown で人へ示し、閉じるかの判断を仰ぐ。包括委任の回も、AI はほかの候補に `done` / `close` を打たない（`done` と `cancel` のどちらで閉じるかも人が決める）。
   - HTML にするのは人の指示がある回だけ（規範 `html-report-criteria`「生成の発火（既定は生成しない）」）。その回は worker `explainer-worker` へ、`人の指示: 確認ビューを作る` の 1 行・モード「提案」・skill `writing-html-explainer` の SKILL.md の絶対パスを書いたブリーフで委任する。メインは同 skill を起動せず、`pages push` が成功した回だけ確認 URL を人へ示す。
 
 ## 不可逆/外向きの境界
@@ -103,5 +103,5 @@ requirements-flow / review-flow は `next` からは起動しない。phase-skil
 
 | ドキュメント | 内容 | 読むタイミング |
 |------------|------|--------------|
-| [reference/criteria/irreversible-operations.md](reference/criteria/irreversible-operations.md) | 停止して人に確認する操作・条件付き自動実行のゲート・マージの安全装置・停止記録・監査 | `approve`・`duplicate`・`fulfill`・`issue create --force` の実行前（毎回）・クローズ提案の前・境界を判定するとき・`NEEDS_REVISION` / 未解決スレッドを検知したとき・止まるとき |
+| [reference/criteria/irreversible-operations.md](reference/criteria/irreversible-operations.md) | 停止して人に確認する操作・条件付き自動実行のゲート・マージの安全装置・停止記録・監査 | `approve`・`duplicate`・`fulfill`・継続型の `done`・`issue create --force` の実行前（毎回）・クローズ提案の前・境界を判定するとき・`NEEDS_REVISION` / 未解決スレッドを検知したとき・止まるとき |
 | [reference/criteria/phase-skill-map.md](reference/criteria/phase-skill-map.md) | `next` の返り値 → 起動する skill・段の担い手 | routing の 2（毎回） |

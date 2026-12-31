@@ -104,4 +104,4 @@ overrides: {
 
 ## 検証
 
-型チェックと `cdk synth` で確かめる（Docker が要る版・構成では先に起動しておく）。実 AWS への `cdk deploy` による確かめは、ここでは行わず人に渡す。
+型チェックと `cdk synth` で確かめる（Docker が要る版・構成では先に起動しておく）。実 AWS への `cdk deploy` による確かめは、`coding-cdk` の SKILL.md「宣言した環境へのデプロイ」の判定が `ai` を返した回だけ行い、ほかの回は人に渡す。
